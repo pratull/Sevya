@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Admin Employees</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="active hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Onboard Employee (Admin)</h1>
+        <p class="subtitle">Create an employee account and profile through controlled admin onboarding.</p>
+
+        <div id="onboard-alert" class="alert" role="alert"></div>
+
+        <form id="onboard-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="mobile_number">Mobile Number</label>
+              <input id="mobile_number" type="tel" placeholder="+919900000001" required />
+            </div>
+            <div class="form-group">
+              <label for="full_name">Full Name</label>
+              <input id="full_name" type="text" maxlength="150" required />
+            </div>
+            <div class="form-group">
+              <label for="email">Email (optional)</label>
+              <input id="email" type="email" maxlength="255" />
+            </div>
+            <div class="form-group">
+              <label for="designation">Designation</label>
+              <input id="designation" type="text" maxlength="100" placeholder="Field Companion" required />
+            </div>
+            <div class="form-group">
+              <label for="date_of_joining">Date of Joining</label>
+              <input id="date_of_joining" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="employment_type">Employment Type</label>
+              <select id="employment_type" required>
+                <option value="full_time">Full Time</option>
+                <option value="part_time">Part Time</option>
+                <option value="contract">Contract</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn">Onboard Employee</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Employees Directory</h2>
+        <p class="subtitle">Search, filter, verify, and activate or deactivate employees.</p>
+
+        <div id="emp-admin-alert" class="alert" role="alert"></div>
+
+        <form id="filter-form" class="toolbar">
+          <input id="search-input" type="text" placeholder="Search name, mobile, or code..." />
+          <select id="verification-filter">
+            <option value="">All Verification</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <select id="active-filter">
+            <option value="">All Status</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+          <select id="available-filter">
+            <option value="">All Availability</option>
+            <option value="true">Available</option>
+            <option value="false">Unavailable</option>
+          </select>
+          <button type="submit" class="btn">Filter</button>
+          <button type="button" id="reset-btn" class="btn btn-secondary">Reset</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Designation</th>
+                <th>Verification</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="emp-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span id="page-info">Page 1 of 1 (0 total)</span>
+          <div class="actions" style="margin-top: 0;">
+            <button type="button" id="prev-btn" class="btn btn-secondary btn-sm">Previous</button>
+            <button type="button" id="next-btn" class="btn btn-secondary btn-sm">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="details-card" class="card hidden">
+        <h2>Employee Details</h2>
+        <p class="subtitle">Record from <code>GET /api/v1/employees/{employee_id}</code></p>
+        <div id="details-grid" class="meta-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const onboardAlert = document.getElementById("onboard-alert");
+    const adminAlert = document.getElementById("emp-admin-alert");
+    const tbody = document.getElementById("emp-tbody");
+    const pageInfo = document.getElementById("page-info");
+    const detailsCard = document.getElementById("details-card");
+    const detailsGrid = document.getElementById("details-grid");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+
+    let currentPage = 1;
+    const pageSize = 10;
+    let totalPages = 1;
+
+    document.getElementById("onboard-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(onboardAlert);
+
+      const emailVal = document.getElementById("email").value.trim();
+      const payload = {
+        mobile_number: document.getElementById("mobile_number").value.trim(),
+        full_name: document.getElementById("full_name").value.trim(),
+        email: emailVal || null,
+        designation: document.getElementById("designation").value.trim(),
+        date_of_joining: document.getElementById("date_of_joining").value,
+        employment_type: document.getElementById("employment_type").value,
+      };
+
+      try {
+        const created = await apiRequest("/employees", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(onboardAlert, `201 Created: Onboarded ${created.employee_code} (${created.user.full_name}).`, "success");
+        e.target.reset();
+        await loadEmployees();
+      } catch (err) {
+        showAlert(onboardAlert, err.message, "error");
+      }
+    });
+
+    async function loadEmployees() {
+      hideAlert(adminAlert);
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        page_size: String(pageSize),
+      });
+
+      const search = document.getElementById("search-input").value.trim();
+      const verification = document.getElementById("verification-filter").value;
+      const isActive = document.getElementById("active-filter").value;
+      const isAvailable = document.getElementById("available-filter").value;
+      if (search) params.set("search", search);
+      if (verification) params.set("verification_status", verification);
+      if (isActive) params.set("is_active", isActive);
+      if (isAvailable) params.set("is_available", isAvailable);
+
+      try {
+        const data = await apiRequest(`/employees?${params.toString()}`);
+        totalPages = Math.max(data.total_pages, 1);
+        pageInfo.textContent = `Page ${data.page} of ${totalPages} (${data.total} total)`;
+
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No employees found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.items
+          .map(
+            (emp) => `
+            <tr>
+              <td><strong>${escapeHtmlText(emp.employee_code)}</strong></td>
+              <td>${escapeHtmlText(emp.user.full_name || "-")}<br><small>${escapeHtmlText(emp.user.mobile_number)}</small></td>
+              <td>${escapeHtmlText(emp.designation)}</td>
+              <td><span class="badge badge-role">${escapeHtmlText(emp.verification_status)}</span></td>
+              <td>
+                <span class="badge ${emp.user.is_active ? "badge-active" : "badge-inactive"}">
+                  ${emp.user.is_active ? "Active" : "Inactive"}
+                </span>
+              </td>
+              <td>
+                <div class="actions" style="margin-top:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="viewEmployee('${emp.id}')">View</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="viewDocuments('${emp.id}')">Docs</button>
+                  <button type="button" class="btn btn-sm" onclick="verifyEmployee('${emp.id}', 'approved')">Approve</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="verifyEmployee('${emp.id}', 'rejected')">Reject</button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    onclick="toggleEmployeeStatus('${emp.id}', ${!emp.user.is_active})"
+                  >
+                    ${emp.user.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                </div>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6">Unable to load employees.</td></tr>';
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    async function viewEmployee(employeeId) {
+      hideAlert(adminAlert);
+      try {
+        const emp = await apiRequest(`/employees/${employeeId}`);
+        detailsGrid.innerHTML = [
+          ["Code", emp.employee_code],
+          ["Name", emp.user.full_name || "-"],
+          ["Mobile", emp.user.mobile_number],
+          ["Designation", emp.designation],
+          ["Employment Type", emp.employment_type],
+          ["Joining Date", emp.date_of_joining],
+          ["Verification", emp.verification_status],
+          ["Remarks", emp.verification_remarks || "-"],
+          ["Available", emp.is_available ? "Yes" : "No"],
+          ["Active", emp.user.is_active ? "Yes" : "No"],
+        ]
+          .map(([label, val]) => `<div><span>${label}</span><strong>${escapeHtmlText(val)}</strong></div>`)
+          .join("");
+        detailsCard.classList.remove("hidden");
+      } catch (err) {
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    async function viewDocuments(employeeId) {
+      hideAlert(adminAlert);
+      try {
+        const docs = await apiRequest(`/employees/${employeeId}/documents`);
+        detailsGrid.innerHTML = docs.length
+          ? docs
+              .map(
+                (d) =>
+                  `<div><span>${escapeHtmlText(d.document_type)}</span><strong>${escapeHtmlText(d.verification_status)}</strong>${
+                    d.file_object_id
+                      ? `<div class="actions"><button type="button" class="btn btn-secondary btn-sm" onclick="previewEmployeeDoc('${d.file_object_id}')">Preview</button></div>`
+                      : ""
+                  }</div>`
+              )
+              .join("")
+          : '<div><span>Documents</span><strong>No verification documents uploaded yet.</strong></div>';
+        detailsCard.classList.remove("hidden");
+      } catch (err) {
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    async function previewEmployeeDoc(fileObjectId) {
+      hideAlert(adminAlert);
+      try {
+        const res = await fetch(`${API_BASE_URL}/storage/files/${fileObjectId}/download`, {
+          headers: { Authorization: `Bearer ${AuthStorage.getAccessToken()}` },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: Unable to load document`);
+        const blob = await res.blob();
+        window.open(URL.createObjectURL(blob), "_blank", "noopener");
+      } catch (err) {
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    async function verifyEmployee(employeeId, statusValue) {
+      hideAlert(adminAlert);
+      let remarks = null;
+      if (statusValue === "rejected") {
+        remarks = prompt("Enter rejection remarks:");
+        if (!remarks || !remarks.trim()) {
+          showAlert(adminAlert, "422 Unprocessable Entity: Rejection remarks are required.", "error");
+          return;
+        }
+      }
+
+      try {
+        await apiRequest(`/employees/${employeeId}/verification`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            verification_status: statusValue,
+            verification_remarks: remarks,
+          }),
+        });
+        showAlert(adminAlert, `200 OK: Employee verification ${statusValue}.`, "success");
+        await loadEmployees();
+      } catch (err) {
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    async function toggleEmployeeStatus(employeeId, nextActive) {
+      hideAlert(adminAlert);
+      try {
+        await apiRequest(`/employees/${employeeId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_active: nextActive }),
+        });
+        showAlert(adminAlert, `200 OK: Employee ${nextActive ? "activated" : "deactivated"}.`, "success");
+        await loadEmployees();
+      } catch (err) {
+        showAlert(adminAlert, err.message, "error");
+      }
+    }
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      currentPage = 1;
+      loadEmployees();
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      document.getElementById("search-input").value = "";
+      document.getElementById("verification-filter").value = "";
+      document.getElementById("active-filter").value = "";
+      document.getElementById("available-filter").value = "";
+      currentPage = 1;
+      loadEmployees();
+    });
+
+    document.getElementById("prev-btn").addEventListener("click", () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        loadEmployees();
+      }
+    });
+
+    document.getElementById("next-btn").addEventListener("click", () => {
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        loadEmployees();
+      }
+    });
+
+    (async () => {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (admin) await loadEmployees();
+    })();
+  </script>
+</body>
+</html>

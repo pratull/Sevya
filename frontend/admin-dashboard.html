@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Admin Operations Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="admin-dashboard.html" data-roles="admin" class="active hidden">Operations</a>
+        <a href="admin-organizations.html" data-roles="admin" class="hidden">Organizations</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Users</a>
+        <a href="admin-applications.html" data-roles="admin" class="hidden">Applications</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Bookings</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <h1>Sevya Superadmin Operations &amp; Analytics</h1>
+            <p class="subtitle" style="margin-bottom: 0;">Real-time metrics across users, employees, services, bookings, and payments.</p>
+          </div>
+          <div class="actions" style="margin-top: 0;">
+            <a href="admin-bookings.html" class="btn">Manage Bookings &rarr;</a>
+            <a href="admin-employees.html" class="btn btn-secondary">Onboard Employee</a>
+          </div>
+        </div>
+
+        <div id="ops-alert" class="alert" role="alert" style="margin-top: 1rem;"></div>
+
+        <div class="meta-list" style="margin-top: 1.25rem;">
+          <div><span>Total Users</span><strong id="stat-users">0</strong></div>
+          <div><span>Total Employees</span><strong id="stat-employees">0</strong></div>
+          <div><span>Awaiting Verification</span><strong id="stat-pending-emp">0</strong></div>
+          <div><span>Active Employees</span><strong id="stat-active-emp">0</strong></div>
+          <div><span>Total Services</span><strong id="stat-services">0</strong></div>
+          <div><span>Pending / Confirmed Bookings</span><strong id="stat-open-bookings">0</strong></div>
+          <div><span>Assigned / In Progress</span><strong id="stat-active-bookings">0</strong></div>
+          <div><span>Completed Bookings</span><strong id="stat-completed-bookings">0</strong></div>
+          <div><span>Paid Revenue (INR)</span><strong id="stat-revenue">&#8377;0.00</strong></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Operations Analytics</h2>
+        <p class="subtitle">Live breakdown of bookings, service demand, hiring interviews, and payments.</p>
+        <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem;">
+          <div style="border:1px solid var(--border); border-radius:8px; padding:1rem; background:var(--bg-soft);">
+            <h3 style="font-size:0.98rem; margin-bottom:0.75rem;">Bookings by Status</h3>
+            <div id="chart-booking-status">Loading...</div>
+          </div>
+          <div style="border:1px solid var(--border); border-radius:8px; padding:1rem; background:var(--bg-soft);">
+            <h3 style="font-size:0.98rem; margin-bottom:0.75rem;">Service Demand &amp; Revenue</h3>
+            <div id="chart-service-demand">Loading...</div>
+          </div>
+          <div style="border:1px solid var(--border); border-radius:8px; padding:1rem; background:var(--bg-soft);">
+            <h3 style="font-size:0.98rem; margin-bottom:0.75rem;">Hiring &amp; Interview Funnel</h3>
+            <div id="chart-hiring-funnel">Loading...</div>
+          </div>
+          <div style="border:1px solid var(--border); border-radius:8px; padding:1rem; background:var(--bg-soft);">
+            <h3 style="font-size:0.98rem; margin-bottom:0.75rem;">Payment Health</h3>
+            <div id="chart-payment-health">Loading...</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recent Booking Requests</h2>
+        <p class="subtitle">Review and assign bookings from Operations.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Schedule</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recent-bookings-tbody">
+              <tr><td colspan="5">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const opsAlert = document.getElementById("ops-alert");
+    const recentTbody = document.getElementById("recent-bookings-tbody");
+
+    function renderBarList(containerId, rows, color = "#1B3B36", emptyMsg = "No data yet.") {
+      const el = document.getElementById(containerId);
+      if (!rows.length) {
+        el.innerHTML = `<p class="small-muted">${emptyMsg}</p>`;
+        return;
+      }
+      const maxVal = Math.max(1, ...rows.map((r) => r.value));
+      el.innerHTML = rows
+        .map((r) => {
+          const pct = Math.max(4, Math.round((r.value / maxVal) * 100));
+          return `
+            <div style="margin-bottom:0.65rem;">
+              <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:0.2rem;">
+                <span>${escapeHtmlText(r.label)}</span>
+                <strong>${escapeHtmlText(r.display ?? String(r.value))}</strong>
+              </div>
+              <div style="background:#e5e7eb; border-radius:999px; height:8px; overflow:hidden;">
+                <div style="width:${pct}%; background:${color}; height:100%; border-radius:999px;"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    async function loadOpsDashboard() {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (!admin) return;
+
+      try {
+        const [users, employees, pendingEmp, activeEmp, services, bookings, payments, analytics] = await Promise.all([
+          apiRequest("/users?page=1&page_size=1"),
+          apiRequest("/employees?page=1&page_size=1"),
+          apiRequest("/employees?verification_status=pending&page=1&page_size=1"),
+          apiRequest("/employees?is_active=true&page=1&page_size=1"),
+          apiRequest("/services/admin?page=1&page_size=1"),
+          apiRequest("/bookings/admin?page=1&page_size=100"),
+          apiRequest("/payments/admin?status=paid&page=1&page_size=100"),
+          apiRequest("/bookings/admin/analytics"),
+        ]);
+
+        const statusEntries = Object.entries(analytics.bookings_by_status || {}).map(([k, v]) => ({
+          label: k,
+          value: v,
+        }));
+        renderBarList("chart-booking-status", statusEntries, "#1B3B36", "No bookings yet.");
+
+        const svcEntries = (analytics.bookings_by_service || []).map((s) => ({
+          label: s.service_name,
+          value: s.count,
+          display: `${s.count} (₹${s.revenue.toFixed(0)})`,
+        }));
+        renderBarList("chart-service-demand", svcEntries, "#C59B41", "No service bookings yet.");
+
+        const hiringOrder = ["submitted", "under_review", "shortlisted", "interview_scheduled", "interview_passed", "approved", "onboarded", "rejected"];
+        const hiringEntries = hiringOrder
+          .filter((k) => (analytics.hiring_pipeline || {})[k] !== undefined)
+          .map((k) => ({ label: k, value: analytics.hiring_pipeline[k] }));
+        renderBarList("chart-hiring-funnel", hiringEntries, "#2F6B4F", "No applications yet.");
+
+        const payEntries = Object.entries(analytics.payments_summary || {}).map(([k, v]) => ({
+          label: k,
+          value: v.count,
+          display: `${v.count} (₹${Number(v.amount || 0).toFixed(0)})`,
+        }));
+        renderBarList("chart-payment-health", payEntries, "#1B3B36", "No payments yet.");
+
+        document.getElementById("stat-users").textContent = String(users.total || 0);
+        document.getElementById("stat-employees").textContent = String(employees.total || 0);
+        document.getElementById("stat-pending-emp").textContent = String(pendingEmp.total || 0);
+        document.getElementById("stat-active-emp").textContent = String(activeEmp.total || 0);
+        document.getElementById("stat-services").textContent = String(services.total || 0);
+
+        const bItems = bookings.items || [];
+        document.getElementById("stat-open-bookings").textContent = String(
+          bItems.filter((b) => b.status === "pending" || b.status === "confirmed").length
+        );
+        document.getElementById("stat-active-bookings").textContent = String(
+          bItems.filter((b) => ["assigned", "accepted", "in_progress"].includes(b.status)).length
+        );
+        document.getElementById("stat-completed-bookings").textContent = String(
+          bItems.filter((b) => b.status === "completed").length
+        );
+
+        const revenue = (payments.items || []).reduce((acc, p) => acc + Number(p.amount || 0), 0);
+        document.getElementById("stat-revenue").innerHTML = `&#8377;${revenue.toFixed(2)}`;
+
+        const recent = bItems.slice(0, 8);
+        if (!recent.length) {
+          recentTbody.innerHTML = '<tr><td colspan="5">No bookings yet.</td></tr>';
+          return;
+        }
+
+        recentTbody.innerHTML = recent
+          .map(
+            (b) => `
+            <tr>
+              <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+              <td>${escapeHtmlText(b.customer?.full_name || b.customer?.mobile_number || "-")}</td>
+              <td>${escapeHtmlText(b.service_name_snapshot)}</td>
+              <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+              <td><span class="badge badge-role">${escapeHtmlText(b.status)}</span></td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        showAlert(opsAlert, err.message, "error");
+      }
+    }
+
+    loadOpsDashboard();
+  </script>
+</body>
+</html>

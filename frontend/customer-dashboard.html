@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Customer Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="customer-dashboard.html" data-roles="customer" class="active hidden">Dashboard</a>
+        <a href="services.html">Book a Service</a>
+        <a href="bookings.html" data-roles="customer" class="hidden">My Bookings</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <h1>Welcome, <span id="cust-name">Customer</span></h1>
+            <p class="subtitle" style="margin-bottom: 0;">Manage your family's care bookings and track live service progress.</p>
+          </div>
+          <div class="actions" style="margin-top: 0;">
+            <a href="services.html" class="btn">Book Assistance &rarr;</a>
+            <a href="bookings.html" class="btn btn-secondary">All Bookings</a>
+          </div>
+        </div>
+
+        <div id="profile-nudge" class="alert alert-error hidden" style="margin-top: 1rem;">
+          Your profile is incomplete. <a href="profile.html" style="font-weight: 700; color: inherit;">Complete your profile</a> for faster booking.
+        </div>
+
+        <div class="meta-list" style="margin-top: 1.25rem; margin-bottom: 0;">
+          <div><span>Total Bookings</span><strong id="stat-total">0</strong></div>
+          <div><span>Pending</span><strong id="stat-pending">0</strong></div>
+          <div><span>Active (Confirmed / In Progress)</span><strong id="stat-active">0</strong></div>
+          <div><span>Completed</span><strong id="stat-completed">0</strong></div>
+        </div>
+      </section>
+
+      <section id="live-overview-card" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
+          <div>
+            <h2>Service Progress &amp; Live Map: <span id="dash-track-ref">-</span></h2>
+            <p class="subtitle" id="dash-track-sub" style="margin-bottom:0;">Real-time status timeline and service location map.</p>
+          </div>
+          <span class="badge badge-role" id="dash-track-status">-</span>
+        </div>
+
+        <div id="dash-timeline-bar" class="timeline-pill" style="margin-bottom:1rem; padding:0.75rem; background:var(--bg-soft); border:1px solid var(--border); border-radius:8px; display:flex; flex-wrap:wrap; gap:0.5rem;"></div>
+        <div id="dash-partner-card" class="partner-trust-card hidden"></div>
+        <div id="dash-arrival-alert" class="alert" role="alert"></div>
+        <div id="dash-live-map-container"></div>
+      </section>
+
+      <section class="card">
+        <h2>Recent Bookings</h2>
+        <p class="subtitle">Live data from your Sevya account.</p>
+        <div id="dash-alert" class="alert" role="alert"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Service</th>
+                <th>Price</th>
+                <th>Schedule</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="recent-tbody">
+              <tr><td colspan="5">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script src="js/maps/live-tracking-map.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const dashAlert = document.getElementById("dash-alert");
+    const arrivalAlert = document.getElementById("dash-arrival-alert");
+    const recentTbody = document.getElementById("recent-tbody");
+    const liveOverviewCard = document.getElementById("live-overview-card");
+    const TIMELINE_STAGES = [
+      { key: "pending", label: "1. Booked" },
+      { key: "confirmed", label: "2. Confirmed" },
+      { key: "assigned", label: "3. Partner Assigned" },
+      { key: "accepted", label: "4. Partner Accepted" },
+      { key: "in_progress", label: "5. Started / In Progress" },
+      { key: "completed", label: "6. Completed" },
+    ];
+    let dashBookingCache = new Map();
+    let dashMap = null;
+    let dashTracker = null;
+
+    function renderStatusBar(status) {
+      const bar = document.getElementById("dash-timeline-bar");
+      if (status === "cancelled") {
+        bar.innerHTML = '<span class="badge badge-inactive">Booking Cancelled</span>';
+        return;
+      }
+      const idx = TIMELINE_STAGES.findIndex((s) => s.key === status);
+      bar.innerHTML = TIMELINE_STAGES.map(
+        (s, i) =>
+          `<span class="timeline-step ${i <= idx ? "active" : ""}" style="padding:0.35rem 0.65rem; border-radius:999px; font-size:0.82rem; font-weight:600; background:${i <= idx ? "var(--green-primary)" : "#e5e7eb"}; color:${i <= idx ? "#fff" : "#4b5563"};">${i < idx ? "&#10003; " : ""}${s.label}</span>`
+      ).join("");
+    }
+
+    async function showBookingMapAndTimeline(bookingId) {
+      const b = dashBookingCache.get(bookingId);
+      if (!b) return;
+      hideAlert(arrivalAlert);
+
+      if (dashTracker) {
+        dashTracker.stop();
+        dashTracker = null;
+      }
+      if (dashMap) {
+        dashMap.destroy();
+        dashMap = null;
+      }
+
+      document.getElementById("dash-track-ref").textContent = b.booking_reference;
+      document.getElementById("dash-track-sub").textContent = `${b.service_name_snapshot} • ${b.address_line}, ${b.city}`;
+      document.getElementById("dash-track-status").textContent = b.status;
+      renderStatusBar(b.status);
+
+      const partnerCard = document.getElementById("dash-partner-card");
+      if (b.assigned_partner) {
+        const p = b.assigned_partner;
+        partnerCard.innerHTML = `
+          <div>
+            <strong style="color:var(--green-primary);">${escapeHtmlText(p.full_name || "SEVYA Care Partner")}</strong>
+            <div class="small-muted">${escapeHtmlText(p.designation)} &middot; ID: ${escapeHtmlText(p.employee_code)}</div>
+          </div>
+          <span class="badge badge-active">&#10003; Verified &amp; Interview Cleared</span>
+        `;
+        partnerCard.classList.remove("hidden");
+      } else {
+        partnerCard.classList.add("hidden");
+      }
+
+      liveOverviewCard.classList.remove("hidden");
+
+      dashMap = new SevyaLiveTrackingMap(document.getElementById("dash-live-map-container"));
+      await dashMap.init();
+      dashMap.setDestination(b.latitude, b.longitude, `${b.address_line}, ${b.city}`);
+
+      if (["accepted", "in_progress"].includes(b.status) && b.tracking_consent !== false) {
+        dashTracker = new CustomerLiveTracker(b.id, {
+          onUpdate: (data) => {
+            if (data.latitude !== null && data.latitude !== undefined && data.longitude !== null && data.longitude !== undefined) {
+              dashMap.updateEmployeeLocation(data.latitude, data.longitude, data);
+            } else {
+              dashMap.setStatus("Waiting for Partner GPS", "pending");
+            }
+          },
+          onArrived: (evt) => {
+            dashMap.setStatus("Partner Arrived ✓", "confirmed");
+            SevyaLiveTrackingMap.playArrivalChime();
+            showAlert(arrivalAlert, evt.message || "Your SEVYA Care Partner has arrived near your service location.", "success");
+            if (typeof loadNavbarNotifications === "function") loadNavbarNotifications();
+          },
+          onStale: (ageSec) => {
+            dashMap.setStatus("Stale Location", "warn");
+            dashMap.setWarning(`Last update was ${Math.round(ageSec / 60)} min ago.`);
+          },
+          onStopped: () => {
+            dashMap.setStatus("Sharing Stopped", "pending");
+          },
+        });
+        await dashTracker.start();
+      } else {
+        dashMap.setStatus(`Status: ${b.status}`, b.status === "completed" ? "confirmed" : "pending");
+      }
+    }
+
+    async function loadDashboard() {
+      const me = await enforcePageAccess(["customer"], contentEl, gateEl);
+      if (!me) return;
+
+      document.getElementById("cust-name").textContent = me.full_name || me.mobile_number;
+      if (!me.profile_completed) {
+        document.getElementById("profile-nudge").classList.remove("hidden");
+        document.getElementById("profile-nudge").classList.add("show");
+      }
+
+      try {
+        const data = await apiRequest("/bookings/my?page=1&page_size=100");
+        const items = data.items || [];
+        dashBookingCache.clear();
+        items.forEach((b) => dashBookingCache.set(b.id, b));
+        const activeStatuses = new Set(["confirmed", "assigned", "accepted", "in_progress"]);
+
+        document.getElementById("stat-total").textContent = String(data.total || items.length);
+        document.getElementById("stat-pending").textContent = String(items.filter((b) => b.status === "pending").length);
+        document.getElementById("stat-active").textContent = String(items.filter((b) => activeStatuses.has(b.status)).length);
+        document.getElementById("stat-completed").textContent = String(items.filter((b) => b.status === "completed").length);
+
+        const featured = items.find((b) => ["in_progress", "accepted", "assigned", "confirmed", "pending"].includes(b.status)) || items[0];
+        if (featured) {
+          await showBookingMapAndTimeline(featured.id);
+        }
+
+        const recent = items.slice(0, 5);
+        if (!recent.length) {
+          recentTbody.innerHTML = '<tr><td colspan="5">No bookings yet. Click "Book Assistance" to get started.</td></tr>';
+          return;
+        }
+
+        recentTbody.innerHTML = recent
+          .map(
+            (b) => `
+            <tr>
+              <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+              <td>${escapeHtmlText(b.service_name_snapshot)}${formatServiceDetailsHtml(b.service_details)}</td>
+              <td>&#8377;${escapeHtmlText(b.service_price_snapshot)}</td>
+              <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+              <td>
+                <span class="badge badge-role">${escapeHtmlText(b.status)}</span>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-left:0.4rem;" onclick="showBookingMapAndTimeline('${b.id}')">Map &amp; Status</button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        showAlert(dashAlert, err.message, "error");
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

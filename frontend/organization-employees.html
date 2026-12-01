@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Organization Workforce</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="organization-dashboard.html" data-roles="organization,organization_admin" class="hidden">Dashboard</a>
+        <a href="organization-employees.html" data-roles="organization,organization_admin" class="active hidden">Employees</a>
+        <a href="organization-earnings.html" data-roles="organization,organization_admin" class="hidden">Earnings &amp; Reports</a>
+        <a href="profile.html" data-roles="customer,employee,admin,organization,organization_admin" class="hidden">Profile</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display:grid; gap:1.5rem;">
+      <section class="card">
+        <h1>Organization Workforce Management</h1>
+        <p class="subtitle">Search, filter, inspect performance/earnings/documents, and manage your organization's agents.</p>
+        <div id="wf-alert" class="alert" role="alert"></div>
+
+        <form id="wf-filter-form" class="toolbar">
+          <input id="wf-search" type="text" placeholder="Search name, code, phone, email..." />
+          <select id="wf-status">
+            <option value="">All Account Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="suspended">Suspended</option>
+            <option value="terminated">Terminated</option>
+          </select>
+          <select id="wf-verif">
+            <option value="">All Verification</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <button type="submit" class="btn">Filter</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name &amp; Contact</th>
+                <th>Designation</th>
+                <th>Verification</th>
+                <th>Account Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="wf-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="emp-detail-card" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+          <h2>Agent Profile: <span id="det-name">-</span></h2>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('emp-detail-card').classList.add('hidden')">Close</button>
+        </div>
+        <div id="det-overview" class="meta-list" style="margin-top:1rem;"></div>
+        <div id="det-perf" class="meta-list"></div>
+        <h3>Job History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Booking</th><th>Service</th><th>Booking Status</th><th>Response</th><th>Rating</th></tr>
+            </thead>
+            <tbody id="det-jobs-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const alertEl = document.getElementById("wf-alert");
+    const tbody = document.getElementById("wf-tbody");
+
+    async function loadWorkforce() {
+      const user = await enforcePageAccess(["organization", "organization_admin"], contentEl, gateEl);
+      if (!user) return;
+      const params = new URLSearchParams({ page: "1", page_size: "50" });
+      const q = document.getElementById("wf-search").value.trim();
+      const st = document.getElementById("wf-status").value;
+      const vf = document.getElementById("wf-verif").value;
+      if (q) params.set("search", q);
+      if (st) params.set("account_status", st);
+      if (vf) params.set("verification_status", vf);
+
+      try {
+        const data = await apiRequest(`/organizations/me/employees?${params.toString()}`);
+        const items = data.items || [];
+        tbody.innerHTML = items.length
+          ? items
+              .map(
+                (e) => `
+              <tr>
+                <td><strong>${escapeHtmlText(e.employee_code)}</strong></td>
+                <td>${escapeHtmlText(e.user?.full_name || "-")}<br><small>${escapeHtmlText(e.user?.mobile_number || "")}</small></td>
+                <td>${escapeHtmlText(e.designation)}<br><small>${escapeHtmlText(e.department || "")}</small></td>
+                <td><span class="badge ${e.verification_status === "approved" ? "badge-active" : "badge-role"}">${escapeHtmlText(e.verification_status)}</span></td>
+                <td><span class="badge badge-role">${escapeHtmlText(e.account_status || "active")}</span></td>
+                <td>
+                  <div class="actions" style="margin-top:0;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="viewEmployeeDetail('${e.id}')">Details</button>
+                    ${e.account_status !== "suspended" ? `<button type="button" class="btn btn-danger btn-sm" onclick="setAgentStatus('${e.id}', 'suspended')">Suspend</button>` : `<button type="button" class="btn btn-sm" onclick="setAgentStatus('${e.id}', 'active')">Activate</button>`}
+                  </div>
+                </td>
+              </tr>`
+              )
+              .join("")
+          : '<tr><td colspan="6">No employees found.</td></tr>';
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function viewEmployeeDetail(empId) {
+      try {
+        const [detail, jobs] = await Promise.all([
+          apiRequest(`/organizations/me/employees/${empId}`),
+          apiRequest(`/organizations/me/employees/${empId}/jobs`),
+        ]);
+        const e = detail.employee;
+        const p = detail.performance;
+        const earn = detail.earnings_summary;
+        document.getElementById("det-name").textContent = `${e.user?.full_name || e.employee_code} (${e.employee_code})`;
+        document.getElementById("det-overview").innerHTML = [
+          ["Mobile", e.user?.mobile_number || "-"],
+          ["Designation", e.designation],
+          ["Verification", e.verification_status],
+          ["Account Status", e.account_status],
+          ["Skills", e.skills || "-"],
+          ["Languages", e.languages || "-"],
+        ].map(([k, v]) => `<div><span>${k}</span><strong>${escapeHtmlText(String(v))}</strong></div>`).join("");
+
+        document.getElementById("det-perf").innerHTML = [
+          ["Completed Jobs", p.completed],
+          ["Acceptance Rate", `${p.acceptance_rate}%`],
+          ["Avg Rating", p.average_rating ?? "-"],
+          ["Payable Earnings", `₹${earn.total_payable.toFixed(2)}`],
+          ["Paid", `₹${earn.paid_amount.toFixed(2)}`],
+          ["Active Job", detail.live_work?.active_booking_reference || "None"],
+        ].map(([k, v]) => `<div><span>${k}</span><strong>${escapeHtmlText(String(v))}</strong></div>`).join("");
+
+        const jItems = jobs.items || [];
+        document.getElementById("det-jobs-tbody").innerHTML = jItems.length
+          ? jItems.map((j) => `<tr><td>${escapeHtmlText(j.booking_reference || "-")}</td><td>${escapeHtmlText(j.service_name || "-")}</td><td>${escapeHtmlText(j.booking_status || "-")}</td><td>${escapeHtmlText(j.employee_response_status)}</td><td>${j.customer_rating ? j.customer_rating + "/5" : "-"}</td></tr>`).join("")
+          : '<tr><td colspan="5">No job assignments yet.</td></tr>';
+        document.getElementById("emp-detail-card").classList.remove("hidden");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function setAgentStatus(empId, nextStatus) {
+      try {
+        await apiRequest(`/organizations/me/employees/${empId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ account_status: nextStatus }),
+        });
+        showAlert(alertEl, `Agent status updated to '${nextStatus}'.`, "success");
+        await loadWorkforce();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    document.getElementById("wf-filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadWorkforce();
+    });
+    loadWorkforce();
+  </script>
+</body>
+</html>

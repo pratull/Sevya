@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – My Profile</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="bookings.html" data-roles="customer" class="hidden">My Bookings</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="active hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <section id="page-content" class="card hidden">
+      <h1>My Profile</h1>
+      <p class="subtitle">View and update your personal profile information.</p>
+
+      <div id="profile-alert" class="alert" role="alert"></div>
+
+      <div class="meta-list">
+        <div><span>Mobile Number</span><strong id="meta-mobile">-</strong></div>
+        <div><span>Role</span><strong id="meta-role">-</strong></div>
+        <div><span>Account Status</span><strong id="meta-active">-</strong></div>
+        <div><span>Profile Completed</span><strong id="meta-completed">-</strong></div>
+      </div>
+
+      <form id="profile-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="full_name">Full Name</label>
+            <input id="full_name" name="full_name" type="text" maxlength="150" />
+          </div>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" maxlength="255" />
+          </div>
+          <div class="form-group">
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender">
+              <option value="">-- Select --</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+              <option value="prefer_not_to_say">Prefer not to say</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="date_of_birth">Date of Birth</label>
+            <input id="date_of_birth" name="date_of_birth" type="date" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="address_line">Address Line</label>
+          <input id="address_line" name="address_line" type="text" maxlength="255" />
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" maxlength="100" />
+          </div>
+          <div class="form-group">
+            <label for="state">State</label>
+            <input id="state" name="state" type="text" maxlength="100" />
+          </div>
+          <div class="form-group">
+            <label for="pincode">Pincode</label>
+            <input id="pincode" name="pincode" type="text" maxlength="6" placeholder="560001" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Save Profile</button>
+          <button type="button" id="reload-btn" class="btn btn-secondary">Reload</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertEl = document.getElementById("profile-alert");
+    const form = document.getElementById("profile-form");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const editableFields = [
+      "full_name",
+      "email",
+      "gender",
+      "date_of_birth",
+      "address_line",
+      "city",
+      "state",
+      "pincode",
+    ];
+
+    function populateProfile(user) {
+      document.getElementById("meta-mobile").textContent = user.mobile_number || "-";
+      document.getElementById("meta-role").textContent = user.role || "-";
+      document.getElementById("meta-active").textContent = user.is_active ? "Active" : "Inactive";
+      document.getElementById("meta-completed").textContent = user.profile_completed ? "Yes" : "No";
+
+      for (const field of editableFields) {
+        document.getElementById(field).value = user[field] || "";
+      }
+      AuthStorage.setSession({ user });
+    }
+
+    const isOnboarding = new URLSearchParams(window.location.search).get("onboarding") === "1";
+
+    async function init() {
+      const me = await enforcePageAccess(["customer", "employee", "admin"], contentEl, gateEl);
+      if (me) {
+        populateProfile(me);
+        if (isOnboarding && me.role === "customer") {
+          showAlert(alertEl, "Welcome to SEVYA! Please enter your details below to continue to Services.", "success");
+        }
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+
+      const payload = {};
+      for (const field of editableFields) {
+        const val = document.getElementById(field).value.trim();
+        payload[field] = val === "" ? null : val;
+      }
+
+      try {
+        const updated = await apiRequest("/users/me", {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        populateProfile(updated);
+        if (updated.role === "customer" && isOnboarding) {
+          showAlert(alertEl, "Profile saved successfully! Redirecting you to Services...", "success");
+          setTimeout(() => {
+            window.location.href = "services.html";
+          }, 1200);
+        } else {
+          showAlert(alertEl, "200 OK: Profile updated successfully.", "success");
+        }
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+
+    document.getElementById("reload-btn").addEventListener("click", init);
+    init();
+  </script>
+</body>
+</html>

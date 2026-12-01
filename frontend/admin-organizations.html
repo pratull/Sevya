@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Superadmin Organizations</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="admin-dashboard.html" data-roles="admin" class="hidden">Operations</a>
+        <a href="admin-organizations.html" data-roles="admin" class="active hidden">Organizations</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Users</a>
+        <a href="admin-applications.html" data-roles="admin" class="hidden">Applications</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Superadmin: Onboard Partner Organization</h1>
+        <p class="subtitle">Create and approve care organizations. Each organization receives login access to onboard &amp; monitor its own agents.</p>
+        <div id="create-org-alert" class="alert" role="alert"></div>
+        <form id="create-org-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="org_name">Organization Name</label>
+              <input id="org_name" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="org_license">License Number</label>
+              <input id="org_license" type="text" placeholder="e.g., LIC-2026-991" required />
+            </div>
+            <div class="form-group">
+              <label for="org_reg">Registration Number</label>
+              <input id="org_reg" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="org_tax">Tax / GST ID (optional)</label>
+              <input id="org_tax" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="org_contact_person">Contact Person</label>
+              <input id="org_contact_person" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="org_contact_mobile">Login Mobile Number</label>
+              <input id="org_contact_mobile" type="tel" placeholder="+919876543210" required />
+            </div>
+            <div class="form-group">
+              <label for="org_contact_email">Contact Email (optional)</label>
+              <input id="org_contact_email" type="email" />
+            </div>
+            <div class="form-group">
+              <label for="org_city">City</label>
+              <input id="org_city" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="org_state">State</label>
+              <input id="org_state" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="org_pincode">Pincode</label>
+              <input id="org_pincode" type="text" maxlength="6" />
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn">Create &amp; Approve Organization</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Registered Organizations</h2>
+        <div id="list-org-alert" class="alert" role="alert"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Organization &amp; License</th>
+                <th>Contact &amp; Login Mobile</th>
+                <th>City</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="orgs-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="org-details-card" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h2>Organization &amp; Agent Details: <span id="det-org-name">-</span></h2>
+            <p class="subtitle" style="margin-bottom:0;">Superadmin view of organization registration and all agents under it.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('org-details-card').classList.add('hidden')">Close</button>
+        </div>
+        <div id="det-org-meta" class="meta-list" style="margin-top:1rem;"></div>
+        <h3 style="margin:0.75rem 0 0.5rem;">Agents / Employees Under Organization</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name &amp; Mobile</th>
+                <th>Designation</th>
+                <th>Type</th>
+                <th>Verification</th>
+                <th>Available</th>
+              </tr>
+            </thead>
+            <tbody id="det-org-agents-tbody">
+              <tr><td colspan="6">Select an organization above.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const createAlert = document.getElementById("create-org-alert");
+    const listAlert = document.getElementById("list-org-alert");
+    const tbody = document.getElementById("orgs-tbody");
+
+    async function loadOrgs() {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (!admin) return;
+      try {
+        const data = await apiRequest("/organizations?page=1&page_size=50");
+        const items = data.items || [];
+        tbody.innerHTML = items.length
+          ? items
+              .map(
+                (o) => `
+              <tr>
+                <td><strong>${escapeHtmlText(o.organization_code)}</strong></td>
+                <td>${escapeHtmlText(o.name)}<br><small>Lic: ${escapeHtmlText(o.license_number || "-")} &middot; Reg: ${escapeHtmlText(o.registration_number || "-")}</small></td>
+                <td>${escapeHtmlText(o.contact_person)}<br><small>${escapeHtmlText(o.contact_mobile)}</small></td>
+                <td>${escapeHtmlText(o.city || "-")}</td>
+                <td><span class="badge ${o.status === "approved" && o.is_active ? "badge-active" : "badge-inactive"}">${escapeHtmlText(o.status)}</span></td>
+                <td>
+                  <div class="actions" style="margin-top:0;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="viewOrgDetails('${o.id}')">View Agents</button>
+                    ${o.status !== "approved" || !o.is_active ? `<button type="button" class="btn btn-sm" onclick="setOrgStatus('${o.id}', 'approved', true)">Approve</button>` : ""}
+                    ${o.status !== "suspended" ? `<button type="button" class="btn btn-danger btn-sm" onclick="setOrgStatus('${o.id}', 'suspended', false)">Suspend</button>` : ""}
+                  </div>
+                </td>
+              </tr>`
+              )
+              .join("")
+          : '<tr><td colspan="6">No organizations registered yet.</td></tr>';
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    async function viewOrgDetails(orgId) {
+      hideAlert(listAlert);
+      try {
+        const data = await apiRequest(`/organizations/${orgId}/details`);
+        const o = data.organization;
+        document.getElementById("det-org-name").textContent = `${o.name} (${o.organization_code})`;
+        document.getElementById("det-org-meta").innerHTML = [
+          ["License Number", o.license_number || "-"],
+          ["Registration Number", o.registration_number || "-"],
+          ["Tax / GST ID", o.tax_id || "-"],
+          ["Contact Person", o.contact_person],
+          ["Login Mobile", o.contact_mobile],
+          ["Email", o.contact_email || "-"],
+          ["Location", `${o.city || "-"}, ${o.state || "-"} ${o.pincode || ""}`],
+          ["Total Agents / Bookings", `${data.total_employees} agents / ${data.total_bookings} bookings`],
+        ]
+          .map(([k, v]) => `<div><span>${k}</span><strong>${escapeHtmlText(String(v))}</strong></div>`)
+          .join("");
+
+        const emps = data.employees || [];
+        document.getElementById("det-org-agents-tbody").innerHTML = emps.length
+          ? emps
+              .map(
+                (e) => `
+              <tr>
+                <td><strong>${escapeHtmlText(e.employee_code)}</strong></td>
+                <td>${escapeHtmlText(e.user?.full_name || "-")}<br><small>${escapeHtmlText(e.user?.mobile_number || "")}</small></td>
+                <td>${escapeHtmlText(e.designation)}</td>
+                <td>${escapeHtmlText(e.employment_type)}</td>
+                <td><span class="badge ${e.verification_status === "approved" ? "badge-active" : "badge-role"}">${escapeHtmlText(e.verification_status)}</span></td>
+                <td>${e.is_available ? "Available" : "Unavailable"}</td>
+              </tr>`
+              )
+              .join("")
+          : '<tr><td colspan="6">No agents onboarded under this organization yet.</td></tr>';
+
+        const card = document.getElementById("org-details-card");
+        card.classList.remove("hidden");
+        card.scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    async function setOrgStatus(orgId, statusVal, isActive) {
+      hideAlert(listAlert);
+      try {
+        await apiRequest(`/organizations/${orgId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: statusVal, is_active: isActive }),
+        });
+        showAlert(listAlert, `200 OK: Organization moved to '${statusVal}'.`, "success");
+        await loadOrgs();
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    document.getElementById("create-org-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(createAlert);
+      const emailVal = document.getElementById("org_contact_email").value.trim();
+      const pinVal = document.getElementById("org_pincode").value.trim();
+      const payload = {
+        name: document.getElementById("org_name").value.trim(),
+        license_number: document.getElementById("org_license").value.trim() || null,
+        registration_number: document.getElementById("org_reg").value.trim() || null,
+        tax_id: document.getElementById("org_tax").value.trim() || null,
+        contact_person: document.getElementById("org_contact_person").value.trim(),
+        contact_mobile: document.getElementById("org_contact_mobile").value.trim(),
+        contact_email: emailVal || null,
+        city: document.getElementById("org_city").value.trim() || null,
+        state: document.getElementById("org_state").value.trim() || null,
+        pincode: pinVal || null,
+      };
+      try {
+        const created = await apiRequest("/organizations", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(createAlert, `201 Created: Organization ${created.organization_code} (${created.name}) approved!`, "success");
+        e.target.reset();
+        await loadOrgs();
+      } catch (err) {
+        showAlert(createAlert, err.message, "error");
+      }
+    });
+
+    loadOrgs();
+  </script>
+</body>
+</html>

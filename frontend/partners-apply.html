@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Apply as a Service Partner</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="SEVYA" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="partners.html" class="active">Partners</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-right"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Employee Application Form</h1>
+      <p class="subtitle">
+        Submit your details and verification documents. Applications are reviewed by SEVYA Admin before onboarding.
+      </p>
+
+      <div id="apply-alert" class="alert" role="alert"></div>
+
+      <form id="apply-form">
+        <h2 style="font-size: 1.05rem; margin-bottom: 0.75rem;">Personal Details</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="full_name">Full Name</label>
+            <input id="full_name" type="text" maxlength="150" required />
+          </div>
+          <div class="form-group">
+            <label for="mobile_number">Mobile Number (+91)</label>
+            <input id="mobile_number" type="tel" value="+91" required />
+          </div>
+          <div class="form-group">
+            <label for="email">Email (optional)</label>
+            <input id="email" type="email" maxlength="255" />
+          </div>
+          <div class="form-group">
+            <label for="date_of_birth">Date of Birth</label>
+            <input id="date_of_birth" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="gender">Gender (optional)</label>
+            <select id="gender">
+              <option value="">-- Select --</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+              <option value="prefer_not_to_say">Prefer not to say</option>
+            </select>
+          </div>
+        </div>
+
+        <h2 style="font-size: 1.05rem; margin: 0.75rem 0;">Address</h2>
+        <div class="form-group">
+          <label for="address">Address Line</label>
+          <input id="address" type="text" maxlength="255" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="city">City</label>
+            <input id="city" type="text" maxlength="100" required />
+          </div>
+          <div class="form-group">
+            <label for="state">State</label>
+            <input id="state" type="text" maxlength="100" required />
+          </div>
+          <div class="form-group">
+            <label for="pincode">Pincode</label>
+            <input id="pincode" type="text" maxlength="6" placeholder="560001" required />
+          </div>
+        </div>
+
+        <h2 style="font-size: 1.05rem; margin: 0.75rem 0;">Employment &amp; Emergency Contact</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="preferred_designation">Preferred Designation</label>
+            <input id="preferred_designation" type="text" placeholder="Care Companion" required />
+          </div>
+          <div class="form-group">
+            <label for="employment_type">Employment Type</label>
+            <select id="employment_type" required>
+              <option value="full_time">Full Time</option>
+              <option value="part_time">Part Time</option>
+              <option value="contract">Contract</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="experience">Relevant Experience</label>
+            <input id="experience" type="text" placeholder="e.g., 2 years elder care" />
+          </div>
+          <div class="form-group">
+            <label for="languages">Languages Known</label>
+            <input id="languages" type="text" placeholder="English, Hindi, Kannada" />
+          </div>
+          <div class="form-group">
+            <label for="emergency_contact_name">Emergency Contact Name</label>
+            <input id="emergency_contact_name" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="emergency_contact_number">Emergency Contact Number</label>
+            <input id="emergency_contact_number" type="tel" value="+91" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="introduction">Short Introduction</label>
+          <input id="introduction" type="text" maxlength="500" placeholder="Tell us why you would like to work with SEVYA" />
+        </div>
+
+        <h2 style="font-size: 1.05rem; margin: 0.75rem 0;">Supporting Documents (Optional Now, PDF/JPG/PNG)</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="identity_proof">Identity Proof</label>
+            <input id="identity_proof" type="file" accept=".pdf,.jpg,.jpeg,.png" />
+          </div>
+          <div class="form-group">
+            <label for="address_proof">Address Proof</label>
+            <input id="address_proof" type="file" accept=".pdf,.jpg,.jpeg,.png" />
+          </div>
+          <div class="form-group">
+            <label for="photograph">Photograph</label>
+            <input id="photograph" type="file" accept=".jpg,.jpeg,.png" />
+          </div>
+        </div>
+
+        <div style="margin: 0.75rem 0 1.25rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem;">
+            <input id="consent_given" type="checkbox" required />
+            I consent to SEVYA reviewing my application and verifying submitted documents.
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Submit Application</button>
+          <a href="partners.html" class="btn btn-secondary">Back</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertEl = document.getElementById("apply-alert");
+
+    document.getElementById("apply-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+
+      const payload = {
+        full_name: document.getElementById("full_name").value.trim(),
+        mobile_number: document.getElementById("mobile_number").value.trim(),
+        email: document.getElementById("email").value.trim() || null,
+        date_of_birth: document.getElementById("date_of_birth").value,
+        gender: document.getElementById("gender").value || null,
+        address: document.getElementById("address").value.trim(),
+        city: document.getElementById("city").value.trim(),
+        state: document.getElementById("state").value.trim(),
+        pincode: document.getElementById("pincode").value.trim(),
+        preferred_designation: document.getElementById("preferred_designation").value.trim(),
+        employment_type: document.getElementById("employment_type").value,
+        experience: document.getElementById("experience").value.trim() || null,
+        languages: document.getElementById("languages").value.trim() || null,
+        introduction: document.getElementById("introduction").value.trim() || null,
+        emergency_contact_name: document.getElementById("emergency_contact_name").value.trim(),
+        emergency_contact_number: document.getElementById("emergency_contact_number").value.trim(),
+        consent_given: document.getElementById("consent_given").checked,
+      };
+
+      try {
+        const created = await apiRequest(
+          "/employee-applications",
+          { method: "POST", body: JSON.stringify(payload) },
+          false
+        );
+
+        const docFields = ["identity_proof", "address_proof", "photograph"];
+        for (const docType of docFields) {
+          const fileInput = document.getElementById(docType);
+          if (fileInput.files.length) {
+            const fd = new FormData();
+            fd.append("document_type", docType);
+            fd.append("file", fileInput.files[0]);
+            await apiRequest(`/employee-applications/${created.id}/documents`, { method: "POST", body: fd }, false);
+          }
+        }
+
+        showAlert(
+          alertEl,
+          `201 Created: Application ${created.application_reference} submitted! Our admin team will review it before onboarding.`,
+          "success"
+        );
+        e.target.reset();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+
+    syncNavbarRBAC();
+  </script>
+</body>
+</html>

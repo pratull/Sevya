@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Organization Earnings &amp; Reports</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="organization-dashboard.html" data-roles="organization,organization_admin" class="hidden">Dashboard</a>
+        <a href="organization-employees.html" data-roles="organization,organization_admin" class="hidden">Employees</a>
+        <a href="organization-earnings.html" data-roles="organization,organization_admin" class="active hidden">Earnings &amp; Reports</a>
+        <a href="profile.html" data-roles="customer,employee,admin,organization,organization_admin" class="hidden">Profile</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display:grid; gap:1.5rem;">
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h1>Earnings &amp; Financial Ledger</h1>
+            <p class="subtitle" style="margin-bottom:0;">Transparent revenue split, employee payables, and settlement tracking.</p>
+          </div>
+          <div class="actions" style="margin-top:0;">
+            <button type="button" id="req-settle-btn" class="btn btn-sm">Request Settlement</button>
+            <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">Export Report CSV</button>
+          </div>
+        </div>
+        <div id="earn-alert" class="alert" role="alert" style="margin-top:1rem;"></div>
+        <div id="earn-summary" class="meta-list" style="margin-top:1rem;"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Booking</th>
+                <th>Type</th>
+                <th>Gross (INR)</th>
+                <th>Platform Comm.</th>
+                <th>Org Share</th>
+                <th>Employee Payable</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-tbody">
+              <tr><td colspan="7">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Employee Performance Report</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Assigned</th>
+                <th>Accepted</th>
+                <th>Completed</th>
+                <th>Earnings (INR)</th>
+                <th>Avg Rating</th>
+              </tr>
+            </thead>
+            <tbody id="report-tbody">
+              <tr><td colspan="7">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const alertEl = document.getElementById("earn-alert");
+
+    async function loadEarningsAndReports() {
+      const user = await enforcePageAccess(["organization", "organization_admin"], contentEl, gateEl);
+      if (!user) return;
+      try {
+        const [summary, entries, report] = await Promise.all([
+          apiRequest("/organizations/me/earnings/summary"),
+          apiRequest("/organizations/me/earnings"),
+          apiRequest("/organizations/me/reports"),
+        ]);
+
+        document.getElementById("earn-summary").innerHTML = [
+          ["Gross Revenue", `₹${summary.total_gross.toFixed(2)}`],
+          ["Platform Commission", `₹${summary.total_platform_commission.toFixed(2)} (${summary.commission_rate_percent}%)`],
+          ["Organization Share", `₹${summary.total_organization_earnings.toFixed(2)}`],
+          ["Employee Payable", `₹${summary.total_employee_payable.toFixed(2)} (${summary.employee_share_percent}%)`],
+          ["Paid Settled", `₹${summary.paid_amount.toFixed(2)}`],
+          ["Pending Settlement", `₹${summary.pending_settlement_amount.toFixed(2)}`],
+        ].map(([k, v]) => `<div><span>${k}</span><strong>${escapeHtmlText(v)}</strong></div>`).join("");
+
+        document.getElementById("ledger-tbody").innerHTML = entries.length
+          ? entries.map((e) => `
+              <tr>
+                <td><strong>${escapeHtmlText(e.booking_reference)}</strong></td>
+                <td>${escapeHtmlText(e.entry_type)}</td>
+                <td>₹${escapeHtmlText(e.gross_amount)}</td>
+                <td>₹${escapeHtmlText(e.platform_commission_amount)}</td>
+                <td>₹${escapeHtmlText(e.organization_share_amount)}</td>
+                <td>₹${escapeHtmlText(e.employee_payable_amount)}</td>
+                <td><span class="badge badge-role">${escapeHtmlText(e.status)}</span></td>
+              </tr>`).join("")
+          : '<tr><td colspan="7">No completed job earnings recorded yet.</td></tr>';
+
+        const rRows = report.employee_reports || [];
+        document.getElementById("report-tbody").innerHTML = rRows.length
+          ? rRows.map((r) => `
+              <tr>
+                <td><strong>${escapeHtmlText(r.employee_code)}</strong></td>
+                <td>${escapeHtmlText(r.full_name)}</td>
+                <td>${r.total_assigned}</td>
+                <td>${r.accepted}</td>
+                <td>${r.completed}</td>
+                <td>₹${Number(r.earnings).toFixed(2)}</td>
+                <td>${r.average_rating ?? "-"}</td>
+              </tr>`).join("")
+          : '<tr><td colspan="7">No report data yet.</td></tr>';
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    document.getElementById("req-settle-btn").addEventListener("click", async () => {
+      hideAlert(alertEl);
+      try {
+        const res = await apiRequest("/organizations/me/settlements/request", {
+          method: "POST",
+          body: JSON.stringify({ notes: "Requested via Organization Portal" }),
+        });
+        showAlert(alertEl, `Settlement requested for ${res.requested_count} entries.`, "success");
+        await loadEarningsAndReports();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+
+    document.getElementById("export-csv-btn").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/organizations/me/reports?format=csv`, {
+          headers: { Authorization: `Bearer ${AuthStorage.getAccessToken()}` },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "sevya-organization-report.csv";
+        a.click();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+
+    loadEarningsAndReports();
+  </script>
+</body>
+</html>

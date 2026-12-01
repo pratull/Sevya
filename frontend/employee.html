@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Employee Portal</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="active hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Employee Self-Service</h1>
+        <p class="subtitle">Manage your employment profile, availability, and verification documents.</p>
+
+        <div id="emp-alert" class="alert" role="alert"></div>
+
+        <div class="meta-list">
+          <div><span>Employee Code</span><strong id="meta-code">-</strong></div>
+          <div><span>Designation</span><strong id="meta-designation">-</strong></div>
+          <div><span>Joining Date</span><strong id="meta-joining">-</strong></div>
+          <div><span>Employment Type</span><strong id="meta-type">-</strong></div>
+          <div><span>Verification Status</span><strong id="meta-verification">-</strong></div>
+          <div><span>Admin Remarks</span><strong id="meta-remarks">-</strong></div>
+        </div>
+
+        <form id="emp-profile-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="emergency_contact_name">Emergency Contact Name</label>
+              <input id="emergency_contact_name" type="text" maxlength="150" />
+            </div>
+            <div class="form-group">
+              <label for="emergency_contact_number">Emergency Contact Number</label>
+              <input id="emergency_contact_number" type="tel" placeholder="+919988776655" />
+            </div>
+            <div class="form-group">
+              <label for="is_available">Availability</label>
+              <select id="is_available">
+                <option value="false">Unavailable</option>
+                <option value="true">Available</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="address">Address</label>
+            <input id="address" type="text" maxlength="255" />
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="city">City</label>
+              <input id="city" type="text" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="state">State</label>
+              <input id="state" type="text" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="pincode">Pincode</label>
+              <input id="pincode" type="text" maxlength="6" placeholder="560001" />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn">Update Employee Profile</button>
+            <button type="button" id="reload-emp-btn" class="btn btn-secondary">Reload</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Verification Documents</h2>
+        <p class="subtitle">Upload Aadhaar, PAN, Address Proof, Photograph, or supporting documents (PDF, JPG, PNG; max 5 MB).</p>
+
+        <div id="doc-alert" class="alert" role="alert"></div>
+
+        <form id="doc-upload-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="document_type">Document Type</label>
+              <select id="document_type" required>
+                <option value="aadhaar">Aadhaar</option>
+                <option value="pan">PAN</option>
+                <option value="address_proof">Address Proof</option>
+                <option value="photograph">Photograph</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="document_number">Document Number (optional)</label>
+              <input id="document_number" type="text" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="document_file">File</label>
+              <input id="document_file" type="file" accept=".pdf,.jpg,.jpeg,.png" required />
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn">Upload Document</button>
+          </div>
+        </form>
+
+        <div class="table-wrap" style="margin-top: 1.25rem;">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Uploaded At</th>
+              </tr>
+            </thead>
+            <tbody id="docs-tbody">
+              <tr><td colspan="4">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Available Open Jobs</h2>
+        <p class="subtitle">Confirmed customer bookings ready to be taken by verified partners.</p>
+
+        <div id="emp-avail-alert" class="alert" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Service</th>
+                <th>Schedule</th>
+                <th>Location</th>
+                <th>Price</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="emp-available-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>My Assigned Bookings</h2>
+        <p class="subtitle">Accept or reject assignments and update booking progress.</p>
+
+        <div id="emp-book-alert" class="alert" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Service</th>
+                <th>Schedule</th>
+                <th>Address</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="emp-bookings-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="emp-tracking-card" class="card hidden">
+        <div class="location-picker-header">
+          <div>
+            <h2>Destination Map &amp; Live Location Sharing: <span id="emp-map-ref">-</span></h2>
+            <p class="subtitle" id="emp-map-address">View route to customer destination and share your live GPS location.</p>
+          </div>
+          <button type="button" id="emp-close-map-btn" class="btn btn-secondary btn-sm">Close</button>
+        </div>
+
+        <div class="actions" style="margin-bottom: 0.75rem;">
+          <button type="button" id="emp-start-share-btn" class="btn btn-sm">Start Live Sharing</button>
+          <button type="button" id="emp-stop-share-btn" class="btn btn-danger btn-sm hidden">Stop Sharing</button>
+          <span class="tracking-status-pill pill-pending" id="emp-share-pill">Not sharing</span>
+        </div>
+
+        <div id="emp-live-map-container"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script src="js/maps/live-tracking-map.js"></script>
+  <script>
+    const empAlert = document.getElementById("emp-alert");
+    const docAlert = document.getElementById("doc-alert");
+    const empBookAlert = document.getElementById("emp-book-alert");
+    const empAvailAlert = document.getElementById("emp-avail-alert");
+    const docsTbody = document.getElementById("docs-tbody");
+    const empAvailTbody = document.getElementById("emp-available-tbody");
+    const empBookingsTbody = document.getElementById("emp-bookings-tbody");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const empTrackCard = document.getElementById("emp-tracking-card");
+    const empBookingCache = new Map();
+    let empLiveMap = null;
+    let empBroadcaster = null;
+    let activeShareBookingId = null;
+
+    function populateEmployee(emp) {
+      document.getElementById("meta-code").textContent = emp.employee_code || "-";
+      document.getElementById("meta-designation").textContent = emp.designation || "-";
+      document.getElementById("meta-joining").textContent = emp.date_of_joining || "-";
+      document.getElementById("meta-type").textContent = emp.employment_type || "-";
+      document.getElementById("meta-verification").textContent = emp.verification_status || "-";
+      document.getElementById("meta-remarks").textContent = emp.verification_remarks || "-";
+
+      document.getElementById("emergency_contact_name").value = emp.emergency_contact_name || "";
+      document.getElementById("emergency_contact_number").value = emp.emergency_contact_number || "";
+      document.getElementById("is_available").value = String(Boolean(emp.is_available));
+      document.getElementById("address").value = emp.address || "";
+      document.getElementById("city").value = emp.city || "";
+      document.getElementById("state").value = emp.state || "";
+      document.getElementById("pincode").value = emp.pincode || "";
+    }
+
+    function renderDocs(docs) {
+      if (!docs.length) {
+        docsTbody.innerHTML = '<tr><td colspan="4">No documents uploaded yet.</td></tr>';
+        return;
+      }
+      docsTbody.innerHTML = docs
+        .map(
+          (d) => `
+          <tr>
+            <td>${escapeHtmlText(d.document_type)}</td>
+            <td><span class="badge badge-role">${escapeHtmlText(d.verification_status)}</span></td>
+            <td>${escapeHtmlText(d.admin_remarks || "-")}</td>
+            <td>${new Date(d.uploaded_at).toLocaleString()}</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    async function loadEmployeeData() {
+      hideAlert(empAlert);
+      const user = await enforcePageAccess(["employee"], contentEl, gateEl);
+      if (!user) return;
+
+      try {
+        const [emp, docs, assignedBookings] = await Promise.all([
+          apiRequest("/employees/me"),
+          apiRequest("/employees/me/documents"),
+          apiRequest("/bookings/employee/my?page=1&page_size=50"),
+        ]);
+        populateEmployee(emp);
+        renderDocs(docs);
+        renderEmployeeBookings(assignedBookings.items || []);
+        await loadAvailableJobs();
+      } catch (err) {
+        showAlert(empAlert, err.message, "error");
+      }
+    }
+
+    async function loadAvailableJobs() {
+      hideAlert(empAvailAlert);
+      try {
+        const data = await apiRequest("/bookings/employee/available?page=1&page_size=25");
+        const items = data.items || [];
+        if (!items.length) {
+          empAvailTbody.innerHTML = '<tr><td colspan="6">No open jobs available right now.</td></tr>';
+          return;
+        }
+        empAvailTbody.innerHTML = items
+          .map(
+            (b) => `
+            <tr>
+              <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+              <td>${escapeHtmlText(b.service_name_snapshot)}${b.booking_days > 1 ? ` (${b.booking_days} days)` : ""}${formatServiceDetailsHtml(b.service_details)}</td>
+              <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+              <td>${escapeHtmlText(b.address_line)}, ${escapeHtmlText(b.city)}</td>
+              <td>&#8377;${escapeHtmlText(b.service_price_snapshot)}</td>
+              <td>
+                <button type="button" class="btn btn-sm" onclick="claimJob('${b.id}')">Take Job</button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        empAvailTbody.innerHTML = `<tr><td colspan="6">${escapeHtmlText(err.message)}</td></tr>`;
+      }
+    }
+
+    async function claimJob(bookingId) {
+      hideAlert(empAvailAlert);
+      try {
+        const claimed = await apiRequest(`/bookings/employee/${bookingId}/claim`, { method: "POST" });
+        showAlert(empAvailAlert, `200 OK: You claimed job ${claimed.booking_reference}!`, "success");
+        await loadEmployeeData();
+      } catch (err) {
+        showAlert(empAvailAlert, err.message, "error");
+      }
+    }
+
+    function renderEmployeeBookings(items) {
+      empBookingCache.clear();
+      if (!items.length) {
+        empBookingsTbody.innerHTML = '<tr><td colspan="6">No bookings assigned yet.</td></tr>';
+        return;
+      }
+      empBookingsTbody.innerHTML = items
+        .map((b) => {
+          empBookingCache.set(b.id, b);
+          const canShare = ["accepted", "in_progress"].includes(b.status) && b.tracking_consent !== false;
+          const canViewMap = ["assigned", "accepted", "in_progress"].includes(b.status);
+          return `
+          <tr>
+            <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+            <td>${escapeHtmlText(b.service_name_snapshot)}${formatServiceDetailsHtml(b.service_details)}</td>
+            <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+            <td>${escapeHtmlText(b.address_line)}, ${escapeHtmlText(b.city)}</td>
+            <td><span class="badge badge-role">${escapeHtmlText(b.status)}</span></td>
+            <td>
+              <div class="actions" style="margin-top:0;">
+                ${b.status === "assigned" ? `<button type="button" class="btn btn-sm" onclick="respondBooking('${b.id}', 'accepted')">Accept</button><button type="button" class="btn btn-danger btn-sm" onclick="respondBooking('${b.id}', 'rejected')">Reject</button>` : ""}
+                ${b.status === "accepted" ? `<button type="button" class="btn btn-sm" onclick="progressBooking('${b.id}', 'in_progress')">Start Service</button>` : ""}
+                ${b.status === "in_progress" ? `<button type="button" class="btn btn-sm" onclick="progressBooking('${b.id}', 'completed')">Complete</button>` : ""}
+                ${canViewMap ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEmployeeMap('${b.id}')">${canShare ? "Map &amp; Share" : "Destination Map"}</button>` : ""}
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    async function openEmployeeMap(bookingId) {
+      const b = empBookingCache.get(bookingId);
+      if (!b) return;
+      activeShareBookingId = bookingId;
+
+      document.getElementById("emp-map-ref").textContent = b.booking_reference;
+      document.getElementById("emp-map-address").textContent = `${b.address_line}, ${b.city}, ${b.state} ${b.pincode}`;
+      empTrackCard.classList.remove("hidden");
+      empTrackCard.scrollIntoView({ behavior: "smooth" });
+
+      const startBtn = document.getElementById("emp-start-share-btn");
+      const stopBtn = document.getElementById("emp-stop-share-btn");
+      const sharePill = document.getElementById("emp-share-pill");
+      const canShare = ["accepted", "in_progress"].includes(b.status) && b.tracking_consent !== false;
+
+      if (!canShare) {
+        startBtn.classList.add("hidden");
+        stopBtn.classList.add("hidden");
+        sharePill.textContent = b.tracking_consent === false ? "Customer disabled tracking" : "Accept booking to share";
+        sharePill.className = "tracking-status-pill pill-pending";
+      } else if (empBroadcaster && empBroadcaster.bookingId === bookingId && !empBroadcaster.isStopped) {
+        startBtn.classList.add("hidden");
+        stopBtn.classList.remove("hidden");
+      } else {
+        startBtn.classList.remove("hidden");
+        stopBtn.classList.add("hidden");
+        sharePill.textContent = "Not sharing";
+        sharePill.className = "tracking-status-pill pill-pending";
+      }
+
+      if (empLiveMap) empLiveMap.destroy();
+      empLiveMap = new SevyaLiveTrackingMap(document.getElementById("emp-live-map-container"));
+      await empLiveMap.init();
+      empLiveMap.setDestination(b.latitude, b.longitude, `${b.address_line}, ${b.city}`);
+      empLiveMap.setStatus(canShare ? "Ready to Share" : "Destination Preview", "pending");
+    }
+
+    document.getElementById("emp-start-share-btn").addEventListener("click", async () => {
+      if (!activeShareBookingId) return;
+      if (empBroadcaster) await empBroadcaster.stop();
+
+      const startBtn = document.getElementById("emp-start-share-btn");
+      const stopBtn = document.getElementById("emp-stop-share-btn");
+      const sharePill = document.getElementById("emp-share-pill");
+
+      empBroadcaster = new EmployeeLocationBroadcaster(activeShareBookingId, {
+        onStatusChange: (state, msg) => {
+          sharePill.textContent = msg;
+          sharePill.className = `tracking-status-pill ${state === "sharing" ? "pill-confirmed" : "pill-pending"}`;
+          if (state === "sharing") {
+            startBtn.classList.add("hidden");
+            stopBtn.classList.remove("hidden");
+          } else if (state === "stopped") {
+            startBtn.classList.remove("hidden");
+            stopBtn.classList.add("hidden");
+          }
+        },
+        onPositionUpdate: (pos) => {
+          if (empLiveMap) {
+            empLiveMap.updateEmployeeLocation(pos.latitude, pos.longitude, { accuracy: pos.accuracy, is_stale: false });
+          }
+        },
+        onError: (msg) => {
+          sharePill.textContent = msg;
+          sharePill.className = "tracking-status-pill pill-warn";
+          showAlert(empBookAlert, msg, "error");
+        },
+      });
+      await empBroadcaster.start();
+    });
+
+    document.getElementById("emp-stop-share-btn").addEventListener("click", async () => {
+      if (empBroadcaster) {
+        await empBroadcaster.stop();
+        empBroadcaster = null;
+      }
+    });
+
+    document.getElementById("emp-close-map-btn").addEventListener("click", () => {
+      if (empLiveMap) {
+        empLiveMap.destroy();
+        empLiveMap = null;
+      }
+      empTrackCard.classList.add("hidden");
+    });
+
+    async function respondBooking(bookingId, respStatus) {
+      hideAlert(empBookAlert);
+      let notes = null;
+      if (respStatus === "rejected") {
+        notes = prompt("Enter reason for rejecting this assignment:");
+        if (!notes || !notes.trim()) {
+          showAlert(empBookAlert, "422 Unprocessable Entity: Rejection reason is required.", "error");
+          return;
+        }
+      }
+      try {
+        await apiRequest(`/bookings/employee/${bookingId}/response`, {
+          method: "PATCH",
+          body: JSON.stringify({ employee_response_status: respStatus, assignment_notes: notes }),
+        });
+        showAlert(empBookAlert, `200 OK: Assignment ${respStatus}.`, "success");
+        await loadEmployeeData();
+      } catch (err) {
+        showAlert(empBookAlert, err.message, "error");
+      }
+    }
+
+    async function progressBooking(bookingId, nextStatus) {
+      hideAlert(empBookAlert);
+      try {
+        await apiRequest(`/bookings/employee/${bookingId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        showAlert(empBookAlert, `200 OK: Booking moved to ${nextStatus}.`, "success");
+        await loadEmployeeData();
+      } catch (err) {
+        showAlert(empBookAlert, err.message, "error");
+      }
+    }
+
+    document.getElementById("emp-profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(empAlert);
+
+      const textFields = [
+        "emergency_contact_name",
+        "emergency_contact_number",
+        "address",
+        "city",
+        "state",
+        "pincode",
+      ];
+      const nextAvailable = document.getElementById("is_available").value === "true";
+      const payload = {};
+      for (const f of textFields) {
+        const val = document.getElementById(f).value.trim();
+        payload[f] = val === "" ? null : val;
+      }
+
+      try {
+        const updated = await apiRequest("/employees/me", {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        if (updated.is_available !== nextAvailable) {
+          const availRes = await apiRequest("/employees/me/availability", {
+            method: "PATCH",
+            body: JSON.stringify({ is_available: nextAvailable }),
+          });
+          populateEmployee(availRes);
+        } else {
+          populateEmployee(updated);
+        }
+        showAlert(empAlert, "200 OK: Employee profile updated.", "success");
+      } catch (err) {
+        showAlert(empAlert, err.message, "error");
+      }
+    });
+
+    document.getElementById("doc-upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(docAlert);
+
+      const fileInput = document.getElementById("document_file");
+      if (!fileInput.files.length) return;
+
+      const formData = new FormData();
+      formData.append("document_type", document.getElementById("document_type").value);
+      const docNum = document.getElementById("document_number").value.trim();
+      if (docNum) formData.append("document_number", docNum);
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        await apiRequest("/employees/me/documents", {
+          method: "POST",
+          body: formData,
+        });
+        fileInput.value = "";
+        document.getElementById("document_number").value = "";
+        showAlert(docAlert, "201 Created: Document uploaded (status: pending).", "success");
+        const docs = await apiRequest("/employees/me/documents");
+        renderDocs(docs);
+      } catch (err) {
+        showAlert(docAlert, err.message, "error");
+      }
+    });
+
+    document.getElementById("reload-emp-btn").addEventListener("click", loadEmployeeData);
+    loadEmployeeData();
+  </script>
+</body>
+</html>

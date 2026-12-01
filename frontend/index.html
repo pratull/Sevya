@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Care for Those Who Helped You Get Here.</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- SECTION 1: HEADER / NAVIGATION -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="SEVYA – Care for Those Who Helped You Get Here." class="brand-logo" />
+      </a>
+
+      <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle Menu">&#9776;</button>
+
+      <nav id="main-nav" class="nav-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="services.html">Services</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#partners">Partners</a>
+        <a href="about.html">About</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
+        <a href="customer-dashboard.html" data-roles="customer" class="hidden">Dashboard</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin-dashboard.html" data-roles="admin" class="hidden">Operations</a>
+      </nav>
+
+      <div class="nav-right">
+        <span class="lang-pill">EN &#9662;</span>
+        <button type="button" id="get-app-btn" class="btn btn-sm">&#8681; Get the App</button>
+        <div id="nav-auth-area"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 2: HERO SECTION -->
+  <section class="hero-section">
+    <div class="hero-inner">
+      <div>
+        <h1>
+          Everyday Support<br />
+          for the People Who<br />
+          <span class="gold-text">Always Supported You.</span>
+        </h1>
+        <p class="hero-desc">
+          Reliable, respectful and personalised assistance for your loved ones &ndash; from healthcare visits to daily needs and companionship.
+        </p>
+        <div class="hero-actions">
+          <a href="#" id="hero-book-btn" class="btn">Book a Service &rarr;</a>
+          <a href="#how-it-works" class="btn btn-secondary">How It Works &#9654;</a>
+        </div>
+        <div class="trust-row">
+          <span class="trust-item"><span class="trust-icon">&#10003;</span> Verified Partners</span>
+          <span class="trust-item"><span class="trust-icon">&#128197;</span> Easy Booking</span>
+          <span class="trust-item"><span class="trust-icon">&#128106;</span> Family Updates</span>
+        </div>
+      </div>
+
+      <div class="hero-photo-wrap">
+        <div class="hero-arc"></div>
+        <img src="assets/hero-family.jpg" alt="Smiling Indian family with elderly parents" class="hero-photo" />
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: OUR SERVICES (BACKEND-DRIVEN) -->
+  <section id="services" class="page-section">
+    <div class="services-split">
+      <div>
+        <span class="kicker">Our Services</span>
+        <h2>Support for<br />Life's Essential Needs</h2>
+      </div>
+      <div id="landing-services-row" class="services-row">
+        <div class="service-card-tile pale-green"><p>Loading services...</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: HOW SEVYA WORKS -->
+  <section id="how-it-works" class="page-section" style="padding-top: 0.75rem;">
+    <div class="lined-heading">
+      <h2>How Sevya Works</h2>
+    </div>
+    <p class="centered-sub">Get the support you need in a few simple steps.</p>
+
+    <div class="steps-flow">
+      <div class="step-box">
+        <div class="step-badge">&#128197;</div>
+        <h3>1. Choose a Service</h3>
+        <p>Select the support you need.</p>
+      </div>
+      <div class="step-arrow">&rsaquo;</div>
+      <div class="step-box">
+        <div class="step-badge">&#128338;</div>
+        <h3>2. Book &amp; Schedule</h3>
+        <p>Pick a convenient date and time.</p>
+      </div>
+      <div class="step-arrow">&rsaquo;</div>
+      <div class="step-box">
+        <div class="step-badge">&#128100;</div>
+        <h3>3. Get a Verified Partner</h3>
+        <p>A trained and trusted partner will be assigned.</p>
+      </div>
+      <div class="step-arrow">&rsaquo;</div>
+      <div class="step-box">
+        <div class="step-badge">&#10003;</div>
+        <h3>4. Receive Support</h3>
+        <p>Get care and assistance as scheduled.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: BOOK, SCHEDULE AND STAY UPDATED -->
+  <section class="page-section" style="padding-top: 0.5rem;">
+    <div class="promo-cream-box">
+      <div class="mockup-wrap">
+        <img src="assets/app-mockup.jpg" alt="Sevya mobile booking app preview" />
+      </div>
+
+      <div>
+        <h2>Book, Schedule<br />and Stay Updated</h2>
+        <p class="subtitle">A simple, guided experience to book support, choose a time and track progress.</p>
+        <ul class="checklist">
+          <li>Quick and easy booking</li>
+          <li>Flexible scheduling</li>
+          <li>Real-time service updates</li>
+          <li>Secure and convenient</li>
+        </ul>
+        <a href="#" id="promo-book-btn" class="btn">Book Now &rarr;</a>
+      </div>
+
+      <div class="family-panel">
+        <h3 style="font-size: 1.2rem; margin-bottom: 0.35rem;">Keep Your Family in the Loop<br />(with Consent)</h3>
+        <p style="font-size: 0.88rem; color: var(--text-secondary);">
+          Let your family stay informed about your bookings and service progress, only with your permission.
+        </p>
+        <div class="live-card">
+          <div class="live-card-top">
+            <div>
+              <strong>Dad's Hospital Visit</strong>
+              <div style="font-size: 0.8rem; color: var(--text-secondary);">Service in progress</div>
+            </div>
+            <span class="live-tag">Live Update</span>
+          </div>
+          <div class="progress-track">
+            <span class="done">Booked &#10003;</span>
+            <span class="done">On the way</span>
+            <span class="done">In progress</span>
+            <span>Completed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: SAFETY AND TRUST -->
+  <section class="page-section" style="padding-top: 0.5rem;">
+    <div class="safety-strip">
+      <h2>Safety and<br />Trust at Every Step</h2>
+      <div class="safety-badge-col">
+        <div class="safety-badge-icon">&#128737;</div>
+        Verified Service Partners
+      </div>
+      <div class="safety-badge-col">
+        <div class="safety-badge-icon">&#128203;</div>
+        Background Checks
+      </div>
+      <div class="safety-badge-col">
+        <div class="safety-badge-icon">&#128680;</div>
+        Emergency Support
+      </div>
+      <div class="safety-badge-col">
+        <div class="safety-badge-icon">&#128274;</div>
+        Privacy &amp; Consent
+      </div>
+      <div class="safety-badge-col">
+        <div class="safety-badge-icon">&#11088;</div>
+        Ratings &amp; Feedback
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 7: TESTIMONIALS -->
+  <section class="page-section" style="padding-top: 0.5rem;">
+    <div class="section-top-bar">
+      <h2>What Our Users Say</h2>
+      <div class="carousel-btns">
+        <button type="button" class="circle-btn" aria-label="Previous testimonial">&larr;</button>
+        <button type="button" class="circle-btn" aria-label="Next testimonial">&rarr;</button>
+      </div>
+    </div>
+
+    <div class="testimonials-grid">
+      <div class="quote-card">
+        <div class="quote-head">
+          <img src="assets/avatar-meera.jpg" alt="Meera S." class="avatar-img" />
+          <div>
+            <div class="gold-quote">&ldquo;</div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              Sevya made it so easy to get assistance for my hospital visits. The partner was kind, punctual and very helpful.
+            </p>
+          </div>
+        </div>
+        <div style="margin-top: 0.85rem; padding-left: 66px;">
+          <strong>&ndash; Meera S.</strong>
+          <div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-head">
+          <img src="assets/avatar-arjun.jpg" alt="Arjun R." class="avatar-img" />
+          <div>
+            <div class="gold-quote">&ldquo;</div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              I can now manage my parents' appointments and get updates without any stress. It's reliable and gives peace of mind.
+            </p>
+          </div>
+        </div>
+        <div style="margin-top: 0.85rem; padding-left: 66px;">
+          <strong>&ndash; Arjun R.</strong>
+          <div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-head">
+          <img src="assets/avatar-thomas.jpg" alt="Thomas P." class="avatar-img" />
+          <div>
+            <div class="gold-quote">&ldquo;</div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">
+              The companionship service has been a wonderful support. It really makes a difference in daily life.
+            </p>
+          </div>
+        </div>
+        <div style="margin-top: 0.85rem; padding-left: 66px;">
+          <strong>&ndash; Thomas P.</strong>
+          <div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 8: BECOME A SEVYA SERVICE PARTNER -->
+  <section id="partners" class="page-section" style="padding-top: 0.5rem;">
+    <div class="partner-banner">
+      <img src="assets/partner-hero.jpg" alt="Sevya Service Partner" class="partner-photo" />
+      <div>
+        <h2>Become a Sevya<br />Service Partner</h2>
+        <p>Join a trusted platform and make a real difference in people's lives.</p>
+      </div>
+      <ul class="partner-benefits">
+        <li>&#10003; Regular service opportunities</li>
+        <li>&#10003; Fair and timely payments</li>
+        <li>&#10003; Training and support</li>
+        <li>&#10003; Be part of a meaningful mission</li>
+      </ul>
+      <div>
+        <a href="partners.html" class="btn btn-gold">Register as a Partner &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 9: FAQ AND CONTACT -->
+  <section id="faq" class="page-section" style="padding-top: 0.5rem;">
+    <div class="faq-contact-grid">
+      <div>
+        <h2 style="margin-bottom: 1rem;">Frequently Asked Questions</h2>
+        <details class="faq-item">
+          <summary>Who can use Sevya?</summary>
+          <p>Families, working professionals, and seniors seeking dependable non-clinical assistance for healthcare visits, errands, travel, and companionship.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do I book a service?</summary>
+          <p>Sign in with your mobile number and OTP, browse active services, choose a date/time and address, and submit your booking request.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Are the service partners verified?</summary>
+          <p>Yes. Sevya onboards its own employees internally and reviews submitted identity verification documents before approving them for bookings.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can my family see the service updates?</summary>
+          <p>Booking status updates are visible in your customer account and shared with family members only with explicit consent.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Is my personal information safe?</summary>
+          <p>Yes. Authentication uses keyed OTP hashing, JWT tokens, and strict role-based access control.</p>
+        </details>
+      </div>
+
+      <div id="contact" class="card">
+        <h2>Need Help? We're Here for You.</h2>
+        <p class="subtitle">Have a question, need support or want to talk to us? Our team is just a message away.</p>
+        <div class="contact-cards">
+          <div class="contact-box"><strong>Call Us</strong><div>+91 98765 43210</div></div>
+          <div class="contact-box"><strong>Email Us</strong><div>support@sevya.in</div></div>
+          <div class="contact-box"><strong>WhatsApp</strong><div>Chat with Us</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 10: FOOTER -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <img src="assets/sevya-logo.jpg" alt="SEVYA" style="height: 42px; border-radius: 6px; margin-bottom: 0.75rem;" />
+        <p style="font-size: 0.84rem; color: #c5dbce;">
+          Sevya provides trusted, personalised assistance for everyday needs &ndash; healthcare, travel, errands, home support and companionship.
+        </p>
+      </div>
+      <div>
+        <h4>Quick Links</h4>
+        <a href="index.html">Home</a>
+        <a href="about.html">About Us</a>
+        <a href="services.html">Services</a>
+        <a href="#how-it-works">How It Works</a>
+      </div>
+      <div>
+        <h4>For Partners</h4>
+        <a href="partners.html">Become a Partner</a>
+        <a href="login.html?portal=employee">Partner Login</a>
+        <a href="partners.html">Training &amp; Support</a>
+        <a href="partners.html">Partner Guidelines</a>
+      </div>
+      <div>
+        <h4>Support</h4>
+        <a href="#faq">FAQ</a>
+        <a href="contact.html">Contact Us</a>
+        <a href="contact.html">Help Center</a>
+        <a href="contact.html">Report an Issue</a>
+      </div>
+      <div>
+        <h4>Get the Sevya App</h4>
+        <p style="font-size: 0.8rem; color: #c5dbce; margin-bottom: 0.5rem;">
+          Book services, track updates and stay connected on the go.
+        </p>
+        <button type="button" class="store-btn" onclick="openComingSoonModal()">App Store (Coming Soon)</button>
+        <button type="button" class="store-btn" onclick="openComingSoonModal()">Google Play (Coming Soon)</button>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 Sevya. All rights reserved.</span>
+      <span>Privacy Policy &middot; Terms of Service &middot; Cookie Policy</span>
+    </div>
+  </footer>
+
+  <!-- COMING SOON MODAL -->
+  <div id="coming-soon-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2 style="margin-bottom: 0.4rem;">Sevya Mobile App Coming Soon</h2>
+      <p class="subtitle">
+        Our iOS and Android apps are currently in development. You can book and manage all Sevya services directly on this web platform right now.
+      </p>
+      <div class="actions">
+        <a href="services.html" class="btn">Browse Services</a>
+        <button type="button" class="btn btn-secondary" onclick="closeComingSoonModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const CATEGORY_ICONS = {
+      "Hospital Assistance": `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#005b3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/><path d="M14 14h2m-1-1v2" stroke="#efa51a"/></svg>`,
+      "Diagnostic Support": `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#005b3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96" stroke="#efa51a"/></svg>`,
+      "Home Nurse Service": `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#005b3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M12 7v6m-3-3h6" stroke="#efa51a"/></svg>`,
+      "Appointment Assistance": "&#128197;",
+      "Travel Assistance": "&#128663;",
+      "Daily Assistance": "&#128722;",
+      "Other": "&#129309;",
+    };
+
+    document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+      document.getElementById("main-nav").classList.toggle("open");
+    });
+
+    function openComingSoonModal() {
+      document.getElementById("coming-soon-modal").classList.remove("hidden");
+    }
+    function closeComingSoonModal() {
+      document.getElementById("coming-soon-modal").classList.add("hidden");
+    }
+    document.getElementById("get-app-btn").addEventListener("click", openComingSoonModal);
+
+    function handleBookClick(e) {
+      e.preventDefault();
+      if (AuthStorage.getAccessToken()) {
+        window.location.href = "services.html";
+      } else {
+        window.location.href = "login.html?next=services.html";
+      }
+    }
+    document.getElementById("hero-book-btn").addEventListener("click", handleBookClick);
+    document.getElementById("promo-book-btn").addEventListener("click", handleBookClick);
+
+    async function loadLandingServices() {
+      const container = document.getElementById("landing-services-row");
+      try {
+        const data = await apiRequest("/services?page=1&page_size=5", {}, false);
+        const items = data.items || [];
+        if (!items.length) {
+          container.innerHTML =
+            '<div class="service-card-tile pale-green" style="grid-column: 1 / -1;"><p>No active services configured yet.</p></div>';
+          return;
+        }
+        container.innerHTML = items
+          .map((s, idx) => {
+            const bgClass = idx % 2 === 0 ? "pale-green" : "warm-cream";
+            const icon = CATEGORY_ICONS[s.category] || "&#129309;";
+            return `
+              <a href="services.html?service=${encodeURIComponent(s.slug)}" class="service-card-tile ${bgClass}">
+                <div class="service-icon-box">${icon}</div>
+                <h3>${escapeHtmlText(s.name)}</h3>
+              </a>`;
+          })
+          .join("");
+      } catch {
+        container.innerHTML =
+          '<div class="service-card-tile warm-cream" style="grid-column: 1 / -1;"><p>Unable to connect to Sevya backend API.</p></div>';
+      }
+    }
+
+    syncNavbarRBAC();
+    loadLandingServices();
+  </script>
+</body>
+</html>

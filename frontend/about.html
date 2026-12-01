@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – About Us</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="about.html" class="active">About</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <span class="section-kicker">About SEVYA</span>
+      <h1>Care for Those Who Helped You Get Here.</h1>
+      <p class="subtitle">
+        SEVYA is a managed assistance service built for families who want dependable, respectful support for their parents and elderly loved ones.
+      </p>
+      <p style="margin-bottom: 1rem; color: var(--text-body);">
+        Unlike open gig marketplaces, SEVYA operates with an internal managed workforce. Every service partner is onboarded by SEVYA's operations team, submits identity verification documents, and is manually assigned to confirmed bookings so families always know who is assisting their loved ones.
+      </p>
+      <p style="color: var(--text-body);">
+        Our focus is dependable non-clinical assistance: hospital visit companionship, assisted transportation, everyday errands, home support, and warm companionship.
+      </p>
+      <div class="actions" style="margin-top: 1.25rem;">
+        <a href="services.html" class="btn">Explore Services &rarr;</a>
+        <a href="index.html#auth-panel" class="btn btn-secondary">Sign In with OTP</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>syncNavbarRBAC();</script>
+</body>
+</html>

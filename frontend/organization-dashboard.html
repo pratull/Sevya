@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Organization Portal</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="organization-dashboard.html" data-roles="organization,organization_admin" class="active hidden">Dashboard</a>
+        <a href="organization-employees.html" data-roles="organization,organization_admin" class="hidden">Employees</a>
+        <a href="organization-earnings.html" data-roles="organization,organization_admin" class="hidden">Earnings &amp; Reports</a>
+        <a href="profile.html" data-roles="customer,employee,admin,organization,organization_admin" class="hidden">Profile</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+          <div>
+            <h1><span id="org-name">Partner Organization</span> <span class="badge badge-role" id="org-code">-</span></h1>
+            <p class="subtitle" style="margin-bottom:0;">Manage your care agents, assign bookings, and monitor live agent locations.</p>
+          </div>
+          <span class="badge badge-active" id="org-status">-</span>
+        </div>
+
+        <div id="org-alert" class="alert" role="alert" style="margin-top:1rem;"></div>
+
+        <div class="meta-list" style="margin-top:1.25rem; margin-bottom:0;">
+          <div><span>Total Agents</span><strong id="stat-total-agents">0</strong></div>
+          <div><span>Approved Agents</span><strong id="stat-approved-agents">0</strong></div>
+          <div><span>Available Now</span><strong id="stat-available-agents">0</strong></div>
+          <div><span>Active Org Jobs</span><strong id="stat-active-jobs">0</strong></div>
+          <div><span>Completed Jobs</span><strong id="stat-completed-jobs">0</strong></div>
+          <div><span>Open Platform Jobs</span><strong id="stat-open-jobs">0</strong></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.75rem;">
+          <div>
+            <h2>Live Agent Fleet &amp; Locations</h2>
+            <p class="subtitle" style="margin-bottom:0;">Real-time GPS positions of your active agents, pickup homes, and destinations.</p>
+          </div>
+          <button type="button" id="refresh-fleet-btn" class="btn btn-secondary btn-sm">Refresh Locations</button>
+        </div>
+        <div id="org-fleet-map" class="map-box" style="height: 340px;"></div>
+        <div id="org-fleet-list" class="meta-list" style="margin-top:0.85rem; margin-bottom:0;"></div>
+      </section>
+
+      <section class="card">
+        <h2>Onboard Organization Agent / Staff</h2>
+        <p class="subtitle">Agents onboarded here belong to your organization and can sign in via the Employee Portal.</p>
+        <div id="agent-alert" class="alert" role="alert"></div>
+        <form id="org-onboard-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="agent_mobile">Mobile Number</label>
+              <input id="agent_mobile" type="tel" placeholder="+919876543210" required />
+            </div>
+            <div class="form-group">
+              <label for="agent_name">Full Name</label>
+              <input id="agent_name" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="agent_email">Email (optional)</label>
+              <input id="agent_email" type="email" />
+            </div>
+            <div class="form-group">
+              <label for="agent_designation">Role / Designation</label>
+              <input id="agent_designation" type="text" placeholder="Driver Companion / Home Nurse" required />
+            </div>
+            <div class="form-group">
+              <label for="agent_doj">Date of Joining</label>
+              <input id="agent_doj" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="agent_type">Employment Type</label>
+              <select id="agent_type">
+                <option value="full_time">Full Time</option>
+                <option value="part_time">Part Time</option>
+                <option value="contract">Contract</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn">Onboard Agent</button>
+          </div>
+        </form>
+
+        <h3 style="margin:1.25rem 0 0.5rem;">My Organization Agents</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Name &amp; Mobile</th>
+                <th>Designation</th>
+                <th>Verification</th>
+                <th>Available</th>
+              </tr>
+            </thead>
+            <tbody id="org-agents-tbody">
+              <tr><td colspan="5">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Assign Open &amp; Organization Bookings</h2>
+        <p class="subtitle">Claim open customer bookings by assigning one of your available agents.</p>
+        <div id="org-book-alert" class="alert" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Service &amp; Details</th>
+                <th>From &rarr; To</th>
+                <th>Schedule</th>
+                <th>Status</th>
+                <th>Assign Agent</th>
+              </tr>
+            </thead>
+            <tbody id="org-bookings-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script>
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const orgAlert = document.getElementById("org-alert");
+    const agentAlert = document.getElementById("agent-alert");
+    const orgBookAlert = document.getElementById("org-book-alert");
+    let fleetMap = null;
+    let fleetLayer = null;
+    let orgAgentsCache = [];
+
+    async function initFleetMap() {
+      if (typeof L === "undefined" || fleetMap) return;
+      const cfg = await SevyaMapService.getConfig();
+      fleetMap = L.map(document.getElementById("org-fleet-map")).setView([20.5937, 78.9629], 5);
+      L.tileLayer(cfg.map_tile_url, { attribution: cfg.map_attribution || "&copy; OpenStreetMap contributors", maxZoom: 19 }).addTo(fleetMap);
+      fleetLayer = L.layerGroup().addTo(fleetMap);
+    }
+
+    async function loadFleetLocations() {
+      await initFleetMap();
+      const listEl = document.getElementById("org-fleet-list");
+      try {
+        const res = await apiRequest("/organizations/me/agent-locations");
+        const items = res.items || [];
+        if (fleetLayer) fleetLayer.clearLayers();
+
+        if (!items.length) {
+          listEl.innerHTML = '<div><span>Fleet Status</span><strong>No active assigned/in-progress jobs right now.</strong></div>';
+          return;
+        }
+
+        const bounds = [];
+        listEl.innerHTML = items
+          .map((item) => {
+            if (fleetLayer && item.pickup_latitude !== null && item.pickup_longitude !== null) {
+              bounds.push([item.pickup_latitude, item.pickup_longitude]);
+              L.marker([item.pickup_latitude, item.pickup_longitude]).addTo(fleetLayer)
+                .bindPopup(`<b>From:</b> ${escapeHtmlText(item.pickup_address)} (${escapeHtmlText(item.booking_reference)})`);
+            }
+            if (fleetLayer && item.destination_latitude !== null && item.destination_longitude !== null) {
+              bounds.push([item.destination_latitude, item.destination_longitude]);
+              L.marker([item.destination_latitude, item.destination_longitude]).addTo(fleetLayer)
+                .bindPopup(`<b>To:</b> ${escapeHtmlText(item.destination_name || item.destination_address || "Destination")}`);
+            }
+            if (fleetLayer && item.agent_latitude !== null && item.agent_longitude !== null) {
+              bounds.push([item.agent_latitude, item.agent_longitude]);
+              const empIcon = L.divIcon({
+                className: "sevya-pin-wrap",
+                html: '<div class="sevya-pin sevya-pin-emp">A</div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14],
+              });
+              L.marker([item.agent_latitude, item.agent_longitude], { icon: empIcon }).addTo(fleetLayer)
+                .bindPopup(`<b>Agent:</b> ${escapeHtmlText(item.agent?.full_name || item.agent?.employee_code || "Agent")}<br>Status: ${escapeHtmlText(item.booking_status)}`);
+            }
+            const gpsText = item.agent_latitude !== null
+              ? `${item.agent_latitude.toFixed(4)}, ${item.agent_longitude.toFixed(4)} (${item.is_stale ? "Stale" : "Live"})`
+              : "Waiting for agent GPS";
+            return `
+              <div>
+                <span>${escapeHtmlText(item.booking_reference)} &middot; ${escapeHtmlText(item.agent?.full_name || "Unaccepted")}</span>
+                <strong>${escapeHtmlText(gpsText)}</strong>
+              </div>`;
+          })
+          .join("");
+
+        if (fleetMap && bounds.length) {
+          fleetMap.fitBounds(L.latLngBounds(bounds), { padding: [32, 32], maxZoom: 15 });
+        }
+      } catch (err) {
+        listEl.innerHTML = `<div><span>Fleet Error</span><strong>${escapeHtmlText(err.message)}</strong></div>`;
+      }
+    }
+
+    async function loadOrgDashboard() {
+      const user = await enforcePageAccess(["organization", "organization_admin"], contentEl, gateEl);
+      if (!user) return;
+
+      try {
+        const [dash, agentsRes, myBookingsRes, openBookingsRes] = await Promise.all([
+          apiRequest("/organizations/me/dashboard"),
+          apiRequest("/organizations/me/employees?page=1&page_size=50"),
+          apiRequest("/organizations/me/bookings?page=1&page_size=50"),
+          apiRequest("/organizations/me/available-bookings?page=1&page_size=25"),
+        ]);
+
+        const org = dash.organization;
+        document.getElementById("org-name").textContent = org.name;
+        document.getElementById("org-code").textContent = org.organization_code;
+        document.getElementById("org-status").textContent = org.status;
+
+        const s = dash.stats;
+        document.getElementById("stat-total-agents").textContent = String(s.total_agents);
+        document.getElementById("stat-approved-agents").textContent = String(s.approved_agents);
+        document.getElementById("stat-available-agents").textContent = String(s.available_agents);
+        document.getElementById("stat-active-jobs").textContent = String(s.active_bookings);
+        document.getElementById("stat-completed-jobs").textContent = String(s.completed_bookings);
+        document.getElementById("stat-open-jobs").textContent = String(s.open_bookings);
+
+        orgAgentsCache = agentsRes.items || [];
+        const agentsTbody = document.getElementById("org-agents-tbody");
+        agentsTbody.innerHTML = orgAgentsCache.length
+          ? orgAgentsCache
+              .map(
+                (e) => `
+              <tr>
+                <td><strong>${escapeHtmlText(e.employee_code)}</strong></td>
+                <td>${escapeHtmlText(e.user?.full_name || "-")}<br><small>${escapeHtmlText(e.user?.mobile_number || "")}</small></td>
+                <td>${escapeHtmlText(e.designation)}</td>
+                <td><span class="badge ${e.verification_status === "approved" ? "badge-active" : "badge-role"}">${escapeHtmlText(e.verification_status)}</span></td>
+                <td>${e.is_available ? "Available" : "Unavailable"}</td>
+              </tr>`
+              )
+              .join("")
+          : '<tr><td colspan="5">No agents onboarded yet.</td></tr>';
+
+        const eligibleAgents = orgAgentsCache.filter((e) => e.verification_status === "approved" && e.is_available && e.user?.is_active);
+        const agentOptions = eligibleAgents.length
+          ? eligibleAgents.map((e) => `<option value="${e.id}">${escapeHtmlText(e.user?.full_name || e.employee_code)} (${escapeHtmlText(e.designation)})</option>`).join("")
+          : '<option value="">No available agents</option>';
+
+        const combined = [...(openBookingsRes.items || []), ...(myBookingsRes.items || [])];
+        const bookTbody = document.getElementById("org-bookings-tbody");
+        bookTbody.innerHTML = combined.length
+          ? combined
+              .map((b) => {
+                const fromAddr = `${b.address_line}, ${b.city}`;
+                const toAddr = b.destination_name || b.destination_address
+                  ? `${b.destination_name ? b.destination_name + " - " : ""}${b.destination_address || ""} ${b.destination_city || ""}`
+                  : "Same as pickup";
+                const canAssign = ["confirmed", "assigned"].includes(b.status) && eligibleAgents.length > 0;
+                return `
+                <tr>
+                  <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+                  <td>${escapeHtmlText(b.service_name_snapshot)}${formatServiceDetailsHtml(b.service_details)}</td>
+                  <td><small><strong>From:</strong> ${escapeHtmlText(fromAddr)}<br><strong>To:</strong> ${escapeHtmlText(toAddr)}</small></td>
+                  <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+                  <td><span class="badge badge-role">${escapeHtmlText(b.status)}</span></td>
+                  <td>
+                    ${
+                      canAssign
+                        ? `<div class="actions" style="margin-top:0;"><select id="assign-sel-${b.id}" style="padding:0.35rem; border:1px solid var(--border); border-radius:6px;">${agentOptions}</select><button type="button" class="btn btn-sm" onclick="assignAgent('${b.id}')">Assign</button></div>`
+                        : `<small>${escapeHtmlText(b.assigned_partner?.full_name || b.status)}</small>`
+                    }
+                  </td>
+                </tr>`;
+              })
+              .join("")
+          : '<tr><td colspan="6">No open or assigned bookings available.</td></tr>';
+
+        await loadFleetLocations();
+      } catch (err) {
+        showAlert(orgAlert, err.message, "error");
+      }
+    }
+
+    async function assignAgent(bookingId) {
+      hideAlert(orgBookAlert);
+      const sel = document.getElementById(`assign-sel-${bookingId}`);
+      if (!sel || !sel.value) return;
+      try {
+        await apiRequest(`/organizations/me/bookings/${bookingId}/assign`, {
+          method: "POST",
+          body: JSON.stringify({ employee_id: sel.value }),
+        });
+        showAlert(orgBookAlert, "200 OK: Agent assigned to booking.", "success");
+        await loadOrgDashboard();
+      } catch (err) {
+        showAlert(orgBookAlert, err.message, "error");
+      }
+    }
+
+    document.getElementById("org-onboard-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(agentAlert);
+      const emailVal = document.getElementById("agent_email").value.trim();
+      const payload = {
+        mobile_number: document.getElementById("agent_mobile").value.trim(),
+        full_name: document.getElementById("agent_name").value.trim(),
+        email: emailVal || null,
+        designation: document.getElementById("agent_designation").value.trim(),
+        date_of_joining: document.getElementById("agent_doj").value,
+        employment_type: document.getElementById("agent_type").value,
+      };
+      try {
+        const created = await apiRequest("/organizations/me/employees", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(agentAlert, `201 Created: Agent ${created.employee_code} onboarded!`, "success");
+        e.target.reset();
+        await loadOrgDashboard();
+      } catch (err) {
+        showAlert(agentAlert, err.message, "error");
+      }
+    });
+
+    document.getElementById("refresh-fleet-btn").addEventListener("click", loadFleetLocations);
+    loadOrgDashboard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Admin Services</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="active hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Create Service (Admin)</h1>
+        <p class="subtitle">Add a managed Sevya service with decimal pricing and duration.</p>
+
+        <div id="create-alert" class="alert" role="alert"></div>
+
+        <form id="create-service-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="name">Service Name</label>
+              <input id="name" type="text" maxlength="150" required />
+            </div>
+            <div class="form-group">
+              <label for="slug">Slug (lowercase-hyphen)</label>
+              <input id="slug" type="text" maxlength="160" placeholder="hospital-visit" required />
+            </div>
+            <div class="form-group">
+              <label for="category">Category</label>
+              <select id="category" required>
+                <option value="Hospital Assistance">Hospital Assistance</option>
+                <option value="Diagnostic Support">Diagnostic Support</option>
+                <option value="Home Nurse Service">Home Nurse Service</option>
+                <option value="Appointment Assistance">Appointment Assistance</option>
+                <option value="Travel Assistance">Travel Assistance</option>
+                <option value="Daily Assistance">Daily Assistance</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="base_price">Base Price (INR)</label>
+              <input id="base_price" type="number" step="0.01" min="0" required />
+            </div>
+            <div class="form-group">
+              <label for="estimated_duration_minutes">Duration (minutes)</label>
+              <input id="estimated_duration_minutes" type="number" min="1" max="1440" required />
+            </div>
+            <div class="form-group">
+              <label for="booking_unit">Pricing Unit</label>
+              <select id="booking_unit">
+                <option value="visit">Per Visit</option>
+                <option value="day">Per Day</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="min_booking_days">Min Booking Days</label>
+              <input id="min_booking_days" type="number" min="1" max="365" value="1" required />
+            </div>
+            <div class="form-group">
+              <label><input id="includes_driver" type="checkbox" /> Includes Driver Assistance</label>
+            </div>
+            <div class="form-group">
+              <label><input id="requires_live_tracking" type="checkbox" /> Requires Live Tracking</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="short_description">Short Description</label>
+            <input id="short_description" type="text" maxlength="300" required />
+          </div>
+          <div class="form-group">
+            <label for="description">Full Description</label>
+            <input id="description" type="text" required />
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn">Create Service</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>All Services</h2>
+        <p class="subtitle">Includes active, inactive, and non-bookable services.</p>
+
+        <div id="list-alert" class="alert" role="alert"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Active</th>
+                <th>Bookable</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="services-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const createAlert = document.getElementById("create-alert");
+    const listAlert = document.getElementById("list-alert");
+    const tbody = document.getElementById("services-tbody");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+
+    document.getElementById("create-service-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(createAlert);
+
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        slug: document.getElementById("slug").value.trim(),
+        category: document.getElementById("category").value,
+        base_price: document.getElementById("base_price").value,
+        estimated_duration_minutes: Number(document.getElementById("estimated_duration_minutes").value),
+        booking_unit: document.getElementById("booking_unit").value,
+        min_booking_days: Number(document.getElementById("min_booking_days").value || 1),
+        includes_driver: document.getElementById("includes_driver").checked,
+        requires_live_tracking: document.getElementById("requires_live_tracking").checked,
+        short_description: document.getElementById("short_description").value.trim(),
+        description: document.getElementById("description").value.trim(),
+      };
+
+      try {
+        const created = await apiRequest("/services", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(createAlert, `201 Created: Service '${created.name}' created.`, "success");
+        e.target.reset();
+        await loadAdminServices();
+      } catch (err) {
+        showAlert(createAlert, err.message, "error");
+      }
+    });
+
+    async function loadAdminServices() {
+      hideAlert(listAlert);
+      try {
+        const data = await apiRequest("/services/admin?page=1&page_size=50");
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No services created yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.items
+          .map(
+            (s) => `
+            <tr>
+              <td><strong>${escapeHtmlText(s.name)}</strong><br><small>${escapeHtmlText(s.slug)}</small></td>
+              <td>${escapeHtmlText(s.category)}</td>
+              <td>&#8377;${escapeHtmlText(s.base_price)} (${s.estimated_duration_minutes}m)</td>
+              <td><span class="badge ${s.is_active ? "badge-active" : "badge-inactive"}">${s.is_active ? "Active" : "Inactive"}</span></td>
+              <td><span class="badge ${s.is_bookable ? "badge-active" : "badge-inactive"}">${s.is_bookable ? "Bookable" : "Paused"}</span></td>
+              <td>
+                <div class="actions" style="margin-top:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="toggleActive('${s.id}', ${!s.is_active})">
+                    ${s.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="toggleBookable('${s.id}', ${!s.is_bookable})">
+                    ${s.is_bookable ? "Disable Booking" : "Enable Booking"}
+                  </button>
+                </div>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    async function toggleActive(id, nextVal) {
+      hideAlert(listAlert);
+      try {
+        await apiRequest(`/services/${id}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_active: nextVal }),
+        });
+        showAlert(listAlert, `200 OK: Service ${nextVal ? "activated" : "deactivated"}.`, "success");
+        await loadAdminServices();
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    async function toggleBookable(id, nextVal) {
+      hideAlert(listAlert);
+      try {
+        await apiRequest(`/services/${id}/bookability`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_bookable: nextVal }),
+        });
+        showAlert(listAlert, `200 OK: Bookability ${nextVal ? "enabled" : "disabled"}.`, "success");
+        await loadAdminServices();
+      } catch (err) {
+        showAlert(listAlert, err.message, "error");
+      }
+    }
+
+    (async () => {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (admin) await loadAdminServices();
+    })();
+  </script>
+</body>
+</html>

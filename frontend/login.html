@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Sign In</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="SEVYA" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-right"></div>
+    </div>
+  </header>
+
+  <main class="container container-narrow">
+    <section class="card">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; background: var(--green-pale); padding: 0.3rem; border-radius: 8px; margin-bottom: 1.15rem;">
+        <button type="button" id="tab-customer" class="btn btn-sm">Customer</button>
+        <button type="button" id="tab-employee" class="btn btn-secondary btn-sm">Agent / Staff</button>
+        <button type="button" id="tab-org" class="btn btn-secondary btn-sm">Organization</button>
+      </div>
+
+      <h1 id="login-title" style="font-size: 1.45rem;">Welcome to SEVYA</h1>
+      <p id="login-sub" class="subtitle">Sign in or register using your mobile number and 6-digit OTP.</p>
+
+      <div id="login-alert" class="alert" role="alert"></div>
+
+      <form id="send-otp-form">
+        <div class="form-group">
+          <label for="mobile-number">Mobile Number (India +91)</label>
+          <input id="mobile-number" type="tel" value="+91" placeholder="+919876543210" required />
+        </div>
+        <div class="actions">
+          <button type="submit" id="send-btn" class="btn">Send OTP</button>
+        </div>
+      </form>
+
+      <form id="verify-otp-form" class="hidden" style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+        <div class="form-group">
+          <label for="otp-code">6-Digit OTP</label>
+          <input id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP" required />
+        </div>
+        <div class="actions">
+          <button type="submit" id="verify-btn" class="btn">Verify &amp; Continue</button>
+          <button type="button" id="resend-btn" class="btn btn-secondary">Resend OTP</button>
+        </div>
+      </form>
+
+      <p style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 1.25rem;">
+        By continuing, you agree to SEVYA's Terms of Service and Privacy Policy.
+      </p>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertEl = document.getElementById("login-alert");
+    const mobileInput = document.getElementById("mobile-number");
+    const otpInput = document.getElementById("otp-code");
+    const verifyForm = document.getElementById("verify-otp-form");
+    const tabCustomer = document.getElementById("tab-customer");
+    const tabEmployee = document.getElementById("tab-employee");
+    const tabOrg = document.getElementById("tab-org");
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get("next");
+    let portal = ["employee", "organization"].includes(params.get("portal")) ? params.get("portal") : "customer";
+
+    function updateTabs() {
+      tabCustomer.className = portal === "customer" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+      tabEmployee.className = portal === "employee" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+      tabOrg.className = portal === "organization" ? "btn btn-sm" : "btn btn-secondary btn-sm";
+      if (portal === "employee") {
+        document.getElementById("login-title").textContent = "Agent / Partner Sign In";
+        document.getElementById("login-sub").textContent = "Enter your onboarded mobile number to access the Employee Portal.";
+      } else if (portal === "organization") {
+        document.getElementById("login-title").textContent = "Organization Sign In";
+        document.getElementById("login-sub").textContent = "Sign in with your Superadmin-approved Organization mobile number.";
+      } else {
+        document.getElementById("login-title").textContent = "Welcome to SEVYA";
+        document.getElementById("login-sub").textContent = "Sign in or register as a customer using your mobile number and 6-digit OTP.";
+      }
+    }
+
+    tabCustomer.addEventListener("click", () => { portal = "customer"; updateTabs(); });
+    tabEmployee.addEventListener("click", () => { portal = "employee"; updateTabs(); });
+    tabOrg.addEventListener("click", () => { portal = "organization"; updateTabs(); });
+    updateTabs();
+
+    async function sendOtp() {
+      hideAlert(alertEl);
+      const res = await apiRequest(
+        "/auth/send-otp",
+        { method: "POST", body: JSON.stringify({ mobile_number: mobileInput.value.trim() }) },
+        false
+      );
+      verifyForm.classList.remove("hidden");
+      otpInput.focus();
+      showAlert(alertEl, `200 OK: ${res.message}. Check backend console in DEV_MODE.`, "success");
+    }
+
+    document.getElementById("send-otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await sendOtp(); } catch (err) { showAlert(alertEl, err.message, "error"); }
+    });
+
+    document.getElementById("resend-btn").addEventListener("click", async () => {
+      try { await sendOtp(); } catch (err) { showAlert(alertEl, err.message, "error"); }
+    });
+
+    verifyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      try {
+        const data = await apiRequest(
+          "/auth/verify-otp",
+          {
+            method: "POST",
+            body: JSON.stringify({ mobile_number: mobileInput.value.trim(), otp: otpInput.value.trim() }),
+          },
+          false
+        );
+        AuthStorage.setSession(data);
+
+        if (portal === "employee" && data.role !== "employee") {
+          showAlert(alertEl, `403 Forbidden: Account role '${data.role}' is not an onboarded agent/employee.`, "error");
+          return;
+        }
+        if (portal === "organization" && !["organization", "organization_admin"].includes(data.role)) {
+          showAlert(alertEl, `403 Forbidden: Account role '${data.role}' is not an approved organization.`, "error");
+          return;
+        }
+
+        if (nextUrl && data.role === "customer") {
+          window.location.href = nextUrl;
+          return;
+        }
+        if (data.role === "admin") {
+          window.location.href = "admin-dashboard.html";
+        } else if (["organization", "organization_admin"].includes(data.role)) {
+          window.location.href = "organization-dashboard.html";
+        } else if (data.role === "employee") {
+          window.location.href = "employee.html";
+        } else if (!data.user?.full_name) {
+          window.location.href = "profile.html?onboarding=1";
+        } else {
+          window.location.href = "services.html";
+        }
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+
+    syncNavbarRBAC();
+  </script>
+</body>
+</html>

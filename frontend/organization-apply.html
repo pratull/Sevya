@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Partner Organization Registration</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="partners.html">Partner With Us</a>
+        <a href="login.html?portal=organization">Organization Login</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Register Your Care Organization with SEVYA</h1>
+      <p class="subtitle">Submit your agency details for SEVYA Superadmin review. Once approved, you can onboard and manage your workforce.</p>
+      <div id="apply-alert" class="alert" role="alert"></div>
+
+      <form id="org-apply-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="org_name">Organization Name *</label>
+            <input id="org_name" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="org_type">Organization Type *</label>
+            <select id="org_type" required>
+              <option value="care_agency">Home &amp; Elder Care Agency</option>
+              <option value="nursing_bureau">Nursing Bureau</option>
+              <option value="transport_partner">Assisted Transport Partner</option>
+              <option value="hospital_support">Hospital Assistance Partner</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="org_license">License Number *</label>
+            <input id="org_license" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="org_reg">Registration Number</label>
+            <input id="org_reg" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="org_person">Authorized Representative Name *</label>
+            <input id="org_person" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="org_mobile">Representative Mobile Number *</label>
+            <input id="org_mobile" type="tel" placeholder="+919876543210" required />
+          </div>
+          <div class="form-group">
+            <label for="org_email">Business Email</label>
+            <input id="org_email" type="email" />
+          </div>
+          <div class="form-group">
+            <label for="org_address">Business Address</label>
+            <input id="org_address" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="org_city">City</label>
+            <input id="org_city" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="org_state">State</label>
+            <input id="org_state" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="org_pincode">Pincode</label>
+            <input id="org_pincode" type="text" maxlength="6" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="org_desc">Organization Description</label>
+          <input id="org_desc" type="text" maxlength="1000" />
+        </div>
+        <div class="form-group">
+          <label class="consent-label">
+            <input id="org_terms" type="checkbox" required />
+            I accept SEVYA's Partner Terms, strict verification policies, and service standards.
+          </label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn">Submit Organization Application</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    syncNavbarRBAC();
+    const alertEl = document.getElementById("apply-alert");
+    document.getElementById("org-apply-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(alertEl);
+      const emailVal = document.getElementById("org_email").value.trim();
+      const pinVal = document.getElementById("org_pincode").value.trim();
+      const payload = {
+        name: document.getElementById("org_name").value.trim(),
+        organization_type: document.getElementById("org_type").value,
+        license_number: document.getElementById("org_license").value.trim() || null,
+        registration_number: document.getElementById("org_reg").value.trim() || null,
+        contact_person: document.getElementById("org_person").value.trim(),
+        contact_mobile: document.getElementById("org_mobile").value.trim(),
+        contact_email: emailVal || null,
+        address: document.getElementById("org_address").value.trim() || null,
+        city: document.getElementById("org_city").value.trim() || null,
+        state: document.getElementById("org_state").value.trim() || null,
+        pincode: pinVal || null,
+        description: document.getElementById("org_desc").value.trim() || null,
+        terms_accepted: document.getElementById("org_terms").checked,
+      };
+      try {
+        const res = await apiRequest("/organizations/apply", { method: "POST", body: JSON.stringify(payload) }, false);
+        showAlert(alertEl, `Application ${res.organization_code} submitted! Awaiting SEVYA Superadmin approval.`, "success");
+        e.target.reset();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    });
+  </script>
+</body>
+</html>

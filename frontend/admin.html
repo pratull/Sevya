@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Admin Users</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="active hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>User Management (Admin)</h1>
+        <p class="subtitle">Search, filter, inspect, and activate or deactivate Sevya users.</p>
+
+        <div id="admin-alert" class="alert" role="alert"></div>
+
+        <form id="filter-form" class="toolbar">
+          <input id="search-input" type="text" placeholder="Search name or mobile..." />
+          <select id="role-filter">
+            <option value="">All Roles</option>
+            <option value="customer">Customer</option>
+            <option value="employee">Employee</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button type="submit" class="btn">Filter</button>
+          <button type="button" id="reset-filter-btn" class="btn btn-secondary">Reset</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Mobile</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <span id="page-info">Page 1 of 1 (0 total)</span>
+          <div class="actions" style="margin-top: 0;">
+            <button type="button" id="prev-page-btn" class="btn btn-secondary btn-sm">Previous</button>
+            <button type="button" id="next-page-btn" class="btn btn-secondary btn-sm">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="details-card" class="card hidden">
+        <h2>User Details</h2>
+        <p class="subtitle">Full user record from <code>GET /api/v1/users/{user_id}</code></p>
+        <div id="details-grid" class="meta-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertEl = document.getElementById("admin-alert");
+    const tbody = document.getElementById("users-tbody");
+    const pageInfoEl = document.getElementById("page-info");
+    const detailsCard = document.getElementById("details-card");
+    const detailsGrid = document.getElementById("details-grid");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+
+    let currentPage = 1;
+    const pageSize = 10;
+    let totalPages = 1;
+
+    async function loadUsers() {
+      hideAlert(alertEl);
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        page_size: String(pageSize),
+      });
+
+      const search = document.getElementById("search-input").value.trim();
+      const role = document.getElementById("role-filter").value;
+      if (search) params.set("search", search);
+      if (role) params.set("role", role);
+
+      try {
+        const data = await apiRequest(`/users?${params.toString()}`);
+        totalPages = Math.max(data.total_pages, 1);
+        pageInfoEl.textContent = `Page ${data.page} of ${totalPages} (${data.total} total)`;
+
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No users found.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.items
+          .map(
+            (u) => `
+            <tr>
+              <td>${escapeHtmlText(u.full_name || "-")}</td>
+              <td>${escapeHtmlText(u.mobile_number)}</td>
+              <td>${escapeHtmlText(u.email || "-")}</td>
+              <td><span class="badge badge-role">${escapeHtmlText(u.role)}</span></td>
+              <td>
+                <span class="badge ${u.is_active ? "badge-active" : "badge-inactive"}">
+                  ${u.is_active ? "Active" : "Inactive"}
+                </span>
+              </td>
+              <td>
+                <div class="actions" style="margin-top:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="viewUser('${u.id}')">View</button>
+                  <button
+                    type="button"
+                    class="btn ${u.is_active ? "btn-danger" : ""} btn-sm"
+                    onclick="toggleStatus('${u.id}', ${!u.is_active})"
+                  >
+                    ${u.is_active ? "Deactivate" : "Activate"}
+                  </button>
+                </div>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6">Unable to load users.</td></tr>';
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function viewUser(userId) {
+      hideAlert(alertEl);
+      try {
+        const u = await apiRequest(`/users/${userId}`);
+        detailsGrid.innerHTML = [
+          ["ID", u.id],
+          ["Name", u.full_name || "-"],
+          ["Mobile", u.mobile_number],
+          ["Email", u.email || "-"],
+          ["Gender", u.gender || "-"],
+          ["Date of Birth", u.date_of_birth || "-"],
+          ["Address", [u.address_line, u.city, u.state, u.pincode].filter(Boolean).join(", ") || "-"],
+          ["Role", u.role],
+          ["Active", u.is_active ? "Yes" : "No"],
+          ["Verified", u.is_verified ? "Yes" : "No"],
+          ["Profile Completed", u.profile_completed ? "Yes" : "No"],
+        ]
+          .map(([label, val]) => `<div><span>${label}</span><strong>${escapeHtmlText(val)}</strong></div>`)
+          .join("");
+        detailsCard.classList.remove("hidden");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function toggleStatus(userId, nextActive) {
+      hideAlert(alertEl);
+      try {
+        await apiRequest(`/users/${userId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ is_active: nextActive }),
+        });
+        showAlert(alertEl, `200 OK: User ${nextActive ? "activated" : "deactivated"} successfully.`, "success");
+        await loadUsers();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      currentPage = 1;
+      loadUsers();
+    });
+
+    document.getElementById("reset-filter-btn").addEventListener("click", () => {
+      document.getElementById("search-input").value = "";
+      document.getElementById("role-filter").value = "";
+      currentPage = 1;
+      loadUsers();
+    });
+
+    document.getElementById("prev-page-btn").addEventListener("click", () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        loadUsers();
+      }
+    });
+
+    document.getElementById("next-page-btn").addEventListener("click", () => {
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        loadUsers();
+      }
+    });
+
+    (async () => {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (admin) await loadUsers();
+    })();
+  </script>
+</body>
+</html>

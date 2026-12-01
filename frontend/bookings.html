@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – My Bookings</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="bookings.html" data-roles="customer" class="active hidden">My Bookings</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <section id="page-content" class="card hidden">
+      <h1>My Bookings &amp; Payments</h1>
+      <p class="subtitle">Track your service progress, payment status, and manage cancellations.</p>
+
+      <div id="bookings-alert" class="alert" role="alert"></div>
+
+      <form id="filter-form" class="toolbar">
+        <select id="status-filter">
+          <option value="">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="assigned">Assigned</option>
+          <option value="accepted">Accepted</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <button type="submit" class="btn">Filter</button>
+        <a href="services.html" class="btn btn-secondary">Book Another Service</a>
+      </form>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Service (Snapshot)</th>
+              <th>Price</th>
+              <th>Schedule</th>
+              <th>Lifecycle</th>
+              <th>Payment</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="bookings-tbody">
+            <tr><td colspan="7">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="live-tracking-card" class="card hidden">
+      <div class="location-picker-header">
+        <div>
+          <h2>Live Partner Tracking: <span id="track-booking-ref">-</span></h2>
+          <p class="subtitle">Real-time OpenStreetMap tracking for your active assistance booking.</p>
+        </div>
+        <button type="button" id="close-tracking-btn" class="btn btn-secondary btn-sm">Close Map</button>
+      </div>
+      <div id="customer-live-map-container"></div>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script src="js/maps/live-tracking-map.js"></script>
+  <script>
+    const alertEl = document.getElementById("bookings-alert");
+    const tbody = document.getElementById("bookings-tbody");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const trackingCard = document.getElementById("live-tracking-card");
+    const bookingCache = new Map();
+    let activeTracker = null;
+    let activeLiveMap = null;
+
+    const LIFECYCLE_STEPS = ["pending", "confirmed", "assigned", "accepted", "in_progress", "completed"];
+
+    function renderTimeline(currentStatus) {
+      if (currentStatus === "cancelled") {
+        return '<span class="badge badge-inactive">cancelled</span>';
+      }
+      const idx = LIFECYCLE_STEPS.indexOf(currentStatus);
+      return `<div class="timeline-pill">${LIFECYCLE_STEPS.map(
+        (step, i) => `<span class="timeline-step ${i <= idx ? "active" : ""}">${step}</span>`
+      ).join("")}</div>`;
+    }
+
+    async function loadMyBookings() {
+      hideAlert(alertEl);
+      const status = document.getElementById("status-filter").value;
+      const params = new URLSearchParams({ page: "1", page_size: "50" });
+      if (status) params.set("status", status);
+
+      try {
+        const [data, paymentsData] = await Promise.all([
+          apiRequest(`/bookings/my?${params.toString()}`),
+          apiRequest("/payments/my?page=1&page_size=100"),
+        ]);
+
+        const paymentMap = new Map();
+        for (const p of paymentsData.items || []) {
+          if (!paymentMap.has(p.booking_id)) {
+            paymentMap.set(p.booking_id, p);
+          }
+        }
+
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="7">No bookings found.</td></tr>';
+          return;
+        }
+
+        const cancellable = new Set(["pending", "confirmed", "assigned", "accepted"]);
+        const trackable = new Set(["accepted", "in_progress"]);
+        bookingCache.clear();
+        tbody.innerHTML = data.items
+          .map((b) => {
+            bookingCache.set(b.id, b);
+            const p = paymentMap.get(b.id);
+            const payStatus = p ? p.status : "unpaid";
+            return `
+            <tr>
+              <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+              <td>${escapeHtmlText(b.service_name_snapshot)}${formatServiceDetailsHtml(b.service_details)}</td>
+              <td>&#8377;${escapeHtmlText(b.service_price_snapshot)}</td>
+              <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+              <td>${renderTimeline(b.status)}</td>
+              <td><span class="badge ${payStatus === "paid" ? "badge-active" : "badge-role"}">${escapeHtmlText(payStatus)}</span></td>
+              <td>
+                <div class="actions" style="margin-top:0;">
+                  ${b.status === "pending" && payStatus !== "paid" ? `<button type="button" class="btn btn-sm" onclick="payNow('${b.id}')">Pay Now (UPI)</button>` : ""}
+                  ${trackable.has(b.status) && b.tracking_consent !== false ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openTracking('${b.id}')">Track Live</button>` : ""}
+                  ${b.status === "completed" && !b.customer_rating ? `<button type="button" class="btn btn-sm" onclick="rateBooking('${b.id}')">Rate Service &#11088;</button>` : ""}
+                  ${b.customer_rating ? `<span class="badge badge-active">${"&#9733;".repeat(b.customer_rating)} (${b.customer_rating}/5)</span>` : ""}
+                  ${cancellable.has(b.status) ? `<button type="button" class="btn btn-danger btn-sm" onclick="cancelBooking('${b.id}')">Cancel</button>` : ""}
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function payNow(bookingId) {
+      hideAlert(alertEl);
+      try {
+        const initiated = await apiRequest("/payments/initiate", {
+          method: "POST",
+          body: JSON.stringify({ booking_id: bookingId, payment_method: "upi" }),
+        });
+        await apiRequest(`/payments/${initiated.id}/verify`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        showAlert(alertEl, `200 OK: Payment ${initiated.payment_reference} completed & booking confirmed!`, "success");
+        await loadMyBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function rateBooking(bookingId) {
+      hideAlert(alertEl);
+      const ratingStr = prompt("Rate your SEVYA service from 1 (Poor) to 5 (Excellent):", "5");
+      if (!ratingStr) return;
+      const rating = Number(ratingStr);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        showAlert(alertEl, "Please enter a rating between 1 and 5.", "error");
+        return;
+      }
+      const feedback = prompt("Optional feedback about your Care Partner:", "Very helpful and punctual.");
+      try {
+        await apiRequest(`/bookings/${bookingId}/rate`, {
+          method: "POST",
+          body: JSON.stringify({ rating, feedback: feedback ? feedback.trim() : null }),
+        });
+        showAlert(alertEl, `Thank you! Your ${rating}/5 rating has been saved.`, "success");
+        await loadMyBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function cancelBooking(bookingId) {
+      hideAlert(alertEl);
+      const reason = prompt("Enter cancellation reason (min 3 characters):");
+      if (!reason || reason.trim().length < 3) {
+        showAlert(alertEl, "422 Unprocessable Entity: Cancellation reason is required.", "error");
+        return;
+      }
+
+      try {
+        await apiRequest(`/bookings/${bookingId}/cancel`, {
+          method: "PATCH",
+          body: JSON.stringify({ cancellation_reason: reason.trim() }),
+        });
+        showAlert(alertEl, "200 OK: Booking cancelled.", "success");
+        await loadMyBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    function closeTracking() {
+      if (activeTracker) {
+        activeTracker.stop();
+        activeTracker = null;
+      }
+      if (activeLiveMap) {
+        activeLiveMap.destroy();
+        activeLiveMap = null;
+      }
+      trackingCard.classList.add("hidden");
+    }
+
+    async function openTracking(bookingId) {
+      const b = bookingCache.get(bookingId);
+      if (!b) return;
+      closeTracking();
+
+      document.getElementById("track-booking-ref").textContent = b.booking_reference;
+      trackingCard.classList.remove("hidden");
+      trackingCard.scrollIntoView({ behavior: "smooth" });
+
+      activeLiveMap = new SevyaLiveTrackingMap(document.getElementById("customer-live-map-container"));
+      await activeLiveMap.init();
+      activeLiveMap.setDestination(b.latitude, b.longitude, `${b.address_line}, ${b.city}`);
+
+      activeTracker = new CustomerLiveTracker(bookingId, {
+        onUpdate: (data) => {
+          if (data.latitude !== null && data.latitude !== undefined && data.longitude !== null && data.longitude !== undefined) {
+            activeLiveMap.updateEmployeeLocation(data.latitude, data.longitude, data);
+          } else {
+            activeLiveMap.setStatus("Waiting for Partner", "pending");
+            if (data.message) activeLiveMap.setWarning(data.message);
+          }
+        },
+        onArrived: (evt) => {
+          activeLiveMap.setStatus("Partner Arrived ✓", "confirmed");
+          SevyaLiveTrackingMap.playArrivalChime();
+          showAlert(alertEl, evt.message || "Your SEVYA Care Partner has arrived near your service location.", "success");
+          if (typeof loadNavbarNotifications === "function") loadNavbarNotifications();
+        },
+        onStale: (ageSec) => {
+          activeLiveMap.setStatus("Stale Location", "warn");
+          activeLiveMap.setWarning(`Last update was ${Math.round(ageSec / 60)} min ago. Waiting for partner GPS...`);
+        },
+        onStopped: () => {
+          activeLiveMap.setStatus("Sharing Stopped", "pending");
+          activeLiveMap.setWarning("Partner has stopped live location sharing.");
+        },
+        onError: (msg) => {
+          activeLiveMap.setStatus("Tracking Unavailable", "warn");
+          activeLiveMap.setWarning(msg);
+        },
+      });
+      await activeTracker.start();
+    }
+
+    document.getElementById("close-tracking-btn").addEventListener("click", closeTracking);
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadMyBookings();
+    });
+
+    (async () => {
+      const user = await enforcePageAccess(["customer"], contentEl, gateEl);
+      if (user) await loadMyBookings();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Services &amp; Checkout</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html" class="active">Services</a>
+        <a href="bookings.html" data-roles="customer" class="hidden">My Bookings</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="employee.html" data-roles="employee" class="hidden">Employee Portal</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Available Sevya Services</h1>
+      <p class="subtitle">Choose a support service, schedule your visit, and complete payment to confirm.</p>
+
+      <div id="svc-alert" class="alert" role="alert"></div>
+
+      <form id="filter-form" class="toolbar">
+        <select id="category-filter">
+          <option value="">All Categories</option>
+          <option value="Hospital Assistance">Hospital Assistance</option>
+          <option value="Diagnostic Support">Diagnostic Support</option>
+          <option value="Home Nurse Service">Home Nurse Service</option>
+          <option value="Appointment Assistance">Appointment Assistance</option>
+          <option value="Travel Assistance">Travel Assistance</option>
+          <option value="Daily Assistance">Daily Assistance</option>
+          <option value="Other">Other</option>
+        </select>
+        <button type="submit" class="btn">Filter</button>
+      </form>
+
+      <div id="services-grid" class="testimonials-grid"></div>
+    </section>
+
+    <section id="booking-card" class="card hidden">
+      <h2>Step 1: Schedule Service &ndash; <span id="selected-svc-name">-</span></h2>
+      <p class="subtitle">
+        Price Snapshot: &#8377;<span id="selected-svc-price">0.00</span> &middot;
+        Est. Duration: <span id="selected-svc-duration">0</span> mins
+      </p>
+
+      <div id="book-alert" class="alert" role="alert"></div>
+
+      <form id="booking-form">
+        <input type="hidden" id="book_service_id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="scheduled_date">Scheduled Date</label>
+            <input id="scheduled_date" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="scheduled_start_time">Start Time</label>
+            <input id="scheduled_start_time" type="time" required />
+          </div>
+          <div class="form-group">
+            <label for="scheduled_end_time">End Time (optional)</label>
+            <input id="scheduled_end_time" type="time" />
+          </div>
+          <div class="form-group hidden" id="booking-days-group">
+            <label for="booking_days">Number of Days</label>
+            <input id="booking_days" type="number" min="1" max="365" value="1" />
+            <small class="small-muted" id="booking-days-hint"></small>
+          </div>
+        </div>
+        <div id="service-details-container" class="service-details-box hidden"></div>
+        <div id="location-picker-container"></div>
+        <div class="form-group">
+          <label for="address_line">Pickup (From) Address Line</label>
+          <input id="address_line" type="text" maxlength="255" required />
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="city">Pickup City</label>
+            <input id="city" type="text" maxlength="100" required />
+          </div>
+          <div class="form-group">
+            <label for="state">Pickup State</label>
+            <input id="state" type="text" maxlength="100" required />
+          </div>
+          <div class="form-group">
+            <label for="pincode">Pickup Pincode</label>
+            <input id="pincode" type="text" maxlength="6" placeholder="560001" required />
+          </div>
+        </div>
+
+        <div id="destination-section" class="hidden" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border);">
+          <div id="destination-picker-container"></div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="destination_name">Destination Name (Hospital / Centre)</label>
+              <input id="destination_name" type="text" maxlength="200" placeholder="e.g., Apollo Hospital" />
+            </div>
+            <div class="form-group">
+              <label for="destination_address">Destination (To) Address Line</label>
+              <input id="destination_address" type="text" maxlength="255" />
+            </div>
+            <div class="form-group">
+              <label for="destination_city">Destination City</label>
+              <input id="destination_city" type="text" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="destination_state">Destination State</label>
+              <input id="destination_state" type="text" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label for="destination_pincode">Destination Pincode</label>
+              <input id="destination_pincode" type="text" maxlength="6" placeholder="560001" />
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="customer_notes">Notes (optional)</label>
+          <input id="customer_notes" type="text" maxlength="500" placeholder="Any special instructions..." />
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn">Create Booking &amp; Proceed to Payment &rarr;</button>
+          <button type="button" id="cancel-select-btn" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="payment-card" class="card hidden">
+      <h2>Step 2: Complete Payment</h2>
+      <p class="subtitle">
+        Booking <strong id="pay-booking-ref">-</strong> &middot;
+        Amount Due: <strong>&#8377;<span id="pay-amount">0.00</span></strong>
+      </p>
+
+      <div id="pay-alert" class="alert" role="alert"></div>
+
+      <form id="payment-form">
+        <input type="hidden" id="pay_booking_id" />
+        <div class="pay-methods">
+          <label class="pay-option">
+            <input type="radio" name="payment_method" value="upi" checked />
+            UPI (GPay / PhonePe)
+          </label>
+          <label class="pay-option">
+            <input type="radio" name="payment_method" value="card" />
+            Credit / Debit Card
+          </label>
+          <label class="pay-option">
+            <input type="radio" name="payment_method" value="netbanking" />
+            NetBanking
+          </label>
+          <label class="pay-option">
+            <input type="radio" name="payment_method" value="cash_on_delivery" />
+            Pay on Completion
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn">Pay &amp; Confirm Booking</button>
+          <button type="button" id="simulate-fail-btn" class="btn btn-danger btn-sm">Simulate Failed Payment</button>
+          <a href="bookings.html" class="btn btn-secondary">Go to My Bookings</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script src="js/maps/location-picker.js"></script>
+  <script>
+    const svcAlert = document.getElementById("svc-alert");
+    const bookAlert = document.getElementById("book-alert");
+    const payAlert = document.getElementById("pay-alert");
+    const grid = document.getElementById("services-grid");
+    const bookingCard = document.getElementById("booking-card");
+    const paymentCard = document.getElementById("payment-card");
+
+    const locationPicker = new SevyaLocationPicker(document.getElementById("location-picker-container"), {
+      title: "From: Pickup Location (Home)",
+      subtitle: "Search your home/pickup address above (or use GPS) to preview on the map.",
+      onAddressResolved: (addr) => {
+        if (addr.address_line) document.getElementById("address_line").value = addr.address_line;
+        if (addr.city) document.getElementById("city").value = addr.city;
+        if (addr.state) document.getElementById("state").value = addr.state;
+        if (addr.pincode && /^[1-9]\d{5}$/.test(addr.pincode)) {
+          document.getElementById("pincode").value = addr.pincode;
+        }
+      },
+    });
+    locationPicker.init();
+
+    const destinationPicker = new SevyaLocationPicker(document.getElementById("destination-picker-container"), {
+      title: "To: Destination Location (Hospital / Diagnostic Centre / Drop-off)",
+      subtitle: "Search the hospital, lab, or destination address above to pin it on the map.",
+      hideConsent: true,
+      onAddressResolved: (addr) => {
+        if (addr.address_line) document.getElementById("destination_address").value = addr.address_line;
+        if (addr.city) document.getElementById("destination_city").value = addr.city;
+        if (addr.state) document.getElementById("destination_state").value = addr.state;
+        if (addr.pincode && /^[1-9]\d{5}$/.test(addr.pincode)) {
+          document.getElementById("destination_pincode").value = addr.pincode;
+        }
+      },
+    });
+    destinationPicker.init();
+    let destinationRequired = false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialCategory = urlParams.get("category") || "";
+    const initialServiceSlug = urlParams.get("service") || "";
+    if (initialCategory) {
+      document.getElementById("category-filter").value = initialCategory;
+    }
+
+    const SERVICE_IMAGES = {
+      "hospital-appointment-assistance": "assets/service-hospital.jpg",
+      "diagnostic-visit-support": "assets/service-diagnostic.jpg",
+      "home-nurse-service": "assets/service-home-nurse.jpg",
+      "assisted-transportation": "assets/service-transportation.jpg",
+      "everyday-errands": "assets/service-errands.jpg",
+      "home-assistance": "assets/service-home-assistance.jpg",
+      "companionship": "assets/service-companionship.jpg",
+    };
+    const CATEGORY_DEFAULT_IMAGES = {
+      "Hospital Assistance": "assets/service-hospital.jpg",
+      "Diagnostic Support": "assets/service-diagnostic.jpg",
+      "Home Nurse Service": "assets/service-home-nurse.jpg",
+    };
+
+    async function loadServices() {
+      hideAlert(svcAlert);
+      const category = document.getElementById("category-filter").value;
+      const params = new URLSearchParams({ page: "1", page_size: "50" });
+      if (category) params.set("category", category);
+
+      try {
+        const data = await apiRequest(`/services?${params.toString()}`, {}, false);
+        if (!data.items.length) {
+          grid.innerHTML = "<p>No active bookable services available.</p>";
+          return;
+        }
+
+        grid.innerHTML = data.items
+          .map((s) => {
+            const imgSrc = SERVICE_IMAGES[s.slug] || CATEGORY_DEFAULT_IMAGES[s.category] || "assets/hero-family.jpg";
+            return `
+            <div class="quote-card">
+              <div>
+                <img src="${imgSrc}" alt="${escapeHtmlText(s.name)}" class="service-card-img" loading="lazy" />
+                <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                  <span class="badge badge-role">${escapeHtmlText(s.category)}</span>
+                  ${s.includes_driver ? '<span class="badge badge-active">Driver Included</span>' : ""}
+                  ${s.requires_live_tracking ? '<span class="badge badge-active">Live Tracking</span>' : ""}
+                  ${s.min_booking_days > 1 ? `<span class="badge badge-role">Min ${s.min_booking_days} Days</span>` : ""}
+                </div>
+                <h3 style="margin: 0.55rem 0 0.35rem;">${escapeHtmlText(s.name)}</h3>
+                <p style="font-size: 0.9rem; color: var(--text-body);">${escapeHtmlText(s.short_description)}</p>
+              </div>
+              <div>
+                <div style="margin: 0.85rem 0; font-weight: 700;">
+                  &#8377;${escapeHtmlText(s.base_price)} / ${escapeHtmlText(s.booking_unit || "visit")} &middot; ${s.estimated_duration_minutes} mins
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  onclick='selectService(${JSON.stringify({ id: s.id, slug: s.slug, category: s.category, name: s.name, base_price: s.base_price, duration: s.estimated_duration_minutes, min_booking_days: s.min_booking_days || 1, booking_unit: s.booking_unit || "visit" })})'
+                >
+                  Book Service &rarr;
+                </button>
+              </div>
+            </div>`;
+          })
+          .join("");
+
+        if (initialServiceSlug) {
+          const matched = data.items.find((s) => s.slug === initialServiceSlug);
+          const user = AuthStorage.getUser();
+          if (matched && user && user.role === "customer") {
+            selectService({
+              id: matched.id,
+              slug: matched.slug,
+              category: matched.category,
+              name: matched.name,
+              base_price: matched.base_price,
+              duration: matched.estimated_duration_minutes,
+              min_booking_days: matched.min_booking_days || 1,
+              booking_unit: matched.booking_unit || "visit",
+            });
+          }
+        }
+      } catch (err) {
+        showAlert(svcAlert, err.message, "error");
+      }
+    }
+
+    function renderServiceSpecificFields(svc) {
+      const box = document.getElementById("service-details-container");
+      const slug = (svc.slug || "").toLowerCase();
+      const cat = (svc.category || "").toLowerCase();
+      let html = `<h4>Required Details for ${escapeHtmlText(svc.name)}</h4><p class="small-muted" style="margin-bottom:0.75rem;">Help your Care Partner prepare accurately before arrival.</p><div class="form-grid">`;
+
+      if (slug.includes("hospital") || cat.includes("hospital") || cat.includes("appointment")) {
+        html += `
+          <div class="form-group">
+            <label for="sd_hospital_name">Which Hospital? *</label>
+            <input id="sd_hospital_name" data-sd-key="hospital_name" type="text" placeholder="e.g., Apollo Hospital, Manipal, AIIMS..." required />
+          </div>
+          <div class="form-group">
+            <label for="sd_visit_type">Kind of Visit *</label>
+            <select id="sd_visit_type" data-sd-key="visit_type" required>
+              <option value="">Select visit purpose...</option>
+              <option value="Regular Checkup">Regular Checkup</option>
+              <option value="Illness / Symptoms">Illness / Symptoms</option>
+              <option value="Follow-up Consultation">Follow-up Consultation</option>
+              <option value="Post-Surgery Review">Post-Surgery Review</option>
+              <option value="Urgent / Priority Visit">Urgent / Priority Visit</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sd_department_or_doctor">Department / Doctor (optional)</label>
+            <input id="sd_department_or_doctor" data-sd-key="department_or_doctor" type="text" placeholder="e.g., Cardiology / Dr. Nair" />
+          </div>
+          <div class="form-group">
+            <label for="sd_driver_pickup">Driver Assistance Needed? *</label>
+            <select id="sd_driver_pickup" data-sd-key="driver_pickup" required>
+              <option value="Round-Trip Pickup & Drop">Yes - Round-Trip Pickup &amp; Drop</option>
+              <option value="One-Way Pickup">Yes - One-Way Pickup</option>
+              <option value="Meet at Hospital">No - Meet at Hospital</option>
+            </select>
+          </div>`;
+      } else if (slug.includes("diagnostic") || cat.includes("diagnostic")) {
+        html += `
+          <div class="form-group">
+            <label for="sd_diagnostic_center">Diagnostic Centre / Lab Name *</label>
+            <input id="sd_diagnostic_center" data-sd-key="diagnostic_center" type="text" placeholder="e.g., SRL Diagnostics, Dr. Lal PathLabs..." required />
+          </div>
+          <div class="form-group">
+            <label for="sd_test_type">What Kind of Test Is Being Done? *</label>
+            <select id="sd_test_type" data-sd-key="test_type" required>
+              <option value="">Select diagnostic test...</option>
+              <option value="Blood Test / Pathology">Blood Test / Pathology</option>
+              <option value="MRI / CT Scan">MRI / CT Scan</option>
+              <option value="X-Ray / Ultrasound">X-Ray / Ultrasound</option>
+              <option value="Cardiac ECG / Echo">Cardiac ECG / Echo</option>
+              <option value="Full Body Health Checkup">Full Body Health Checkup</option>
+              <option value="Other Scan / Lab Test">Other Scan / Lab Test</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="sd_test_details">Test Details &amp; Fasting / Prep Notes *</label>
+            <input id="sd_test_details" data-sd-key="test_details" type="text" placeholder="e.g., Fasting blood sugar &amp; lipid profile at 8 AM" required />
+          </div>`;
+      } else if (slug.includes("nurse") || cat.includes("nurse")) {
+        html += `
+          <div class="form-group">
+            <label for="sd_care_type">Nursing Care Requirement *</label>
+            <select id="sd_care_type" data-sd-key="care_type" required>
+              <option value="">Select care need...</option>
+              <option value="Post-Hospital Recovery">Post-Hospital Recovery</option>
+              <option value="Elderly Vitals & Daily Care">Elderly Vitals &amp; Daily Care</option>
+              <option value="Medication & Injection Support">Medication &amp; Injection Support</option>
+              <option value="Wound Dressing / Mobility Aid">Wound Dressing / Mobility Aid</option>
+              <option value="24x7 Bedridden / Palliative Care">24x7 Bedridden / Palliative Care</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sd_shift_preference">Preferred Shift *</label>
+            <select id="sd_shift_preference" data-sd-key="shift_preference" required>
+              <option value="Day Shift (8 Hours)">Day Shift (8 Hours)</option>
+              <option value="Night Shift (8 Hours)">Night Shift (8 Hours)</option>
+              <option value="24-Hour Live-In Care">24-Hour Live-In Care</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sd_mobility_status">Patient Mobility Status *</label>
+            <select id="sd_mobility_status" data-sd-key="mobility_status" required>
+              <option value="Independent">Independent</option>
+              <option value="Needs Walker / Support">Needs Walker / Support</option>
+              <option value="Bedridden">Bedridden</option>
+            </select>
+          </div>`;
+      } else if (slug.includes("transport") || cat.includes("travel")) {
+        html += `
+          <div class="form-group">
+            <label for="sd_destination_name">Drop-off Destination *</label>
+            <input id="sd_destination_name" data-sd-key="destination_name" type="text" placeholder="e.g., Airport, Bank, Temple, Relative's Home..." required />
+          </div>
+          <div class="form-group">
+            <label for="sd_trip_type">Trip Type *</label>
+            <select id="sd_trip_type" data-sd-key="trip_type" required>
+              <option value="Round Trip">Round Trip</option>
+              <option value="One-Way">One-Way</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sd_mobility_aid">Mobility Aid Required? *</label>
+            <select id="sd_mobility_aid" data-sd-key="mobility_aid" required>
+              <option value="None">None</option>
+              <option value="Wheelchair Assistance">Wheelchair Assistance</option>
+              <option value="Walker Assistance">Walker Assistance</option>
+            </select>
+          </div>`;
+      } else {
+        html += `
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="sd_task_details">Specific Assistance / Task Details *</label>
+            <input id="sd_task_details" data-sd-key="task_details" type="text" placeholder="Describe the errands, home support, or companionship needed..." required />
+          </div>
+          <div class="form-group">
+            <label for="sd_preferred_language">Preferred Partner Language (optional)</label>
+            <input id="sd_preferred_language" data-sd-key="preferred_language" type="text" placeholder="e.g., English, Hindi, Malayalam..." />
+          </div>`;
+      }
+
+      html += `</div>`;
+      box.innerHTML = html;
+      box.classList.remove("hidden");
+    }
+
+    function collectServiceDetails() {
+      const box = document.getElementById("service-details-container");
+      const details = {};
+      box.querySelectorAll("[data-sd-key]").forEach((el) => {
+        const val = (el.value || "").trim();
+        if (val) details[el.getAttribute("data-sd-key")] = val;
+      });
+      return Object.keys(details).length ? details : null;
+    }
+
+    function selectService(svc) {
+      hideAlert(bookAlert);
+      hideAlert(payAlert);
+      paymentCard.classList.add("hidden");
+
+      const user = AuthStorage.getUser();
+      if (!user || !AuthStorage.getAccessToken()) {
+        showAlert(svcAlert, "401 Unauthorized: Please sign in as a customer on Home first.", "error");
+        return;
+      }
+      if (user.role !== "customer") {
+        showAlert(svcAlert, `403 Forbidden: Only customers can create bookings (your role: ${user.role}).`, "error");
+        return;
+      }
+
+      const minDays = Number(svc.min_booking_days || 1);
+      const unit = svc.booking_unit || "visit";
+      const daysGroup = document.getElementById("booking-days-group");
+      const daysInput = document.getElementById("booking_days");
+      const daysHint = document.getElementById("booking-days-hint");
+
+      daysInput.min = String(minDays);
+      daysInput.value = String(minDays);
+      if (unit === "day" || minDays > 1) {
+        daysGroup.classList.remove("hidden");
+        daysHint.textContent = minDays >= 7 ? `Minimum booking: ${minDays} days (1 week)` : `Minimum booking: ${minDays} days`;
+      } else {
+        daysGroup.classList.add("hidden");
+        daysHint.textContent = "";
+      }
+
+      const updatePriceDisplay = () => {
+        const days = Math.max(minDays, Number(daysInput.value || minDays));
+        const total = unit === "day" ? (Number(svc.base_price) * days).toFixed(2) : svc.base_price;
+        document.getElementById("selected-svc-price").textContent = total;
+      };
+      daysInput.oninput = updatePriceDisplay;
+
+      document.getElementById("book_service_id").value = svc.id;
+      document.getElementById("selected-svc-name").textContent = svc.name;
+      updatePriceDisplay();
+      document.getElementById("selected-svc-duration").textContent = svc.duration;
+      renderServiceSpecificFields(svc);
+      const slug = (svc.slug || "").toLowerCase();
+      const cat = (svc.category || "").toLowerCase();
+      destinationRequired =
+        slug.includes("hospital") ||
+        slug.includes("diagnostic") ||
+        slug.includes("transport") ||
+        cat.includes("hospital") ||
+        cat.includes("diagnostic") ||
+        cat.includes("travel");
+      const destSec = document.getElementById("destination-section");
+      if (destinationRequired) {
+        destSec.classList.remove("hidden");
+        destinationPicker.invalidateSize();
+      } else {
+        destSec.classList.add("hidden");
+      }
+      bookingCard.classList.remove("hidden");
+      locationPicker.invalidateSize();
+      bookingCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    document.getElementById("booking-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(bookAlert);
+
+      const loc = locationPicker.getSelection();
+      if (!loc.confirmed) {
+        showAlert(bookAlert, "Please select and confirm the service location before creating your booking.", "error");
+        return;
+      }
+
+      const startTime = document.getElementById("scheduled_start_time").value;
+      const endTime = document.getElementById("scheduled_end_time").value;
+      const destLoc = destinationRequired ? destinationPicker.getSelection() : null;
+      const destPin = document.getElementById("destination_pincode").value.trim();
+      const payload = {
+        service_id: document.getElementById("book_service_id").value,
+        scheduled_date: document.getElementById("scheduled_date").value,
+        booking_days: Number(document.getElementById("booking_days").value || 1),
+        scheduled_start_time: startTime.length === 5 ? `${startTime}:00` : startTime,
+        scheduled_end_time: endTime ? (endTime.length === 5 ? `${endTime}:00` : endTime) : null,
+        address_line: document.getElementById("address_line").value.trim(),
+        city: document.getElementById("city").value.trim(),
+        state: document.getElementById("state").value.trim(),
+        pincode: document.getElementById("pincode").value.trim(),
+        latitude: loc.latitude !== null ? String(loc.latitude) : null,
+        longitude: loc.longitude !== null ? String(loc.longitude) : null,
+        destination_name: destinationRequired ? (document.getElementById("destination_name").value.trim() || null) : null,
+        destination_address: destinationRequired ? (document.getElementById("destination_address").value.trim() || null) : null,
+        destination_city: destinationRequired ? (document.getElementById("destination_city").value.trim() || null) : null,
+        destination_state: destinationRequired ? (document.getElementById("destination_state").value.trim() || null) : null,
+        destination_pincode: destinationRequired && /^[1-9]\d{5}$/.test(destPin) ? destPin : null,
+        destination_latitude: destLoc && destLoc.latitude !== null ? String(destLoc.latitude) : null,
+        destination_longitude: destLoc && destLoc.longitude !== null ? String(destLoc.longitude) : null,
+        location_accuracy_meters: loc.location_accuracy_meters,
+        location_source: loc.location_source,
+        location_confirmed_at: loc.location_confirmed_at,
+        tracking_consent: loc.tracking_consent,
+        service_details: collectServiceDetails(),
+        customer_notes: document.getElementById("customer_notes").value.trim() || null,
+      };
+
+      try {
+        const created = await apiRequest("/bookings", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(
+          bookAlert,
+          `201 Created: Booking ${created.booking_reference} created. Complete payment below to confirm.`,
+          "success"
+        );
+        document.getElementById("pay_booking_id").value = created.id;
+        document.getElementById("pay-booking-ref").textContent = created.booking_reference;
+        document.getElementById("pay-amount").textContent = created.service_price_snapshot;
+        paymentCard.classList.remove("hidden");
+        paymentCard.scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        showAlert(bookAlert, err.message, "error");
+      }
+    });
+
+    async function processPayment(simulateFailure) {
+      hideAlert(payAlert);
+      const bookingId = document.getElementById("pay_booking_id").value;
+      const method = document.querySelector('input[name="payment_method"]:checked').value;
+
+      try {
+        const initiated = await apiRequest("/payments/initiate", {
+          method: "POST",
+          body: JSON.stringify({ booking_id: bookingId, payment_method: method }),
+        });
+
+        if (method === "cash_on_delivery" && !simulateFailure) {
+          showAlert(
+            payAlert,
+            `201 Created: Pay-on-Completion registered (${initiated.payment_reference}).`,
+            "success"
+          );
+          return;
+        }
+
+        const verified = await apiRequest(`/payments/${initiated.id}/verify`, {
+          method: "POST",
+          body: JSON.stringify({
+            simulate_failure: simulateFailure,
+            failure_reason: simulateFailure ? "Simulated gateway decline" : null,
+          }),
+        });
+        showAlert(
+          payAlert,
+          `200 OK: Payment ${verified.payment_reference} paid! Booking is now CONFIRMED.`,
+          "success"
+        );
+      } catch (err) {
+        showAlert(payAlert, err.message, "error");
+      }
+    }
+
+    document.getElementById("payment-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await processPayment(false);
+    });
+
+    document.getElementById("simulate-fail-btn").addEventListener("click", async () => {
+      await processPayment(true);
+    });
+
+    document.getElementById("cancel-select-btn").addEventListener("click", () => {
+      bookingCard.classList.add("hidden");
+    });
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadServices();
+    });
+
+    syncNavbarRBAC();
+    loadServices();
+  </script>
+</body>
+</html>

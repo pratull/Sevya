@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEVYA – Admin Employee Applications</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="SEVYA" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="admin-dashboard.html" data-roles="admin" class="hidden">Operations</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Customers</a>
+        <a href="admin-applications.html" data-roles="admin" class="active hidden">Applications</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="hidden">Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-right"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Employee Applications (Hiring)</h1>
+        <p class="subtitle">Review partner applications, approve or reject, and onboard approved applicants.</p>
+
+        <div id="app-alert" class="alert" role="alert"></div>
+
+        <form id="filter-form" class="toolbar">
+          <input id="search-input" type="text" placeholder="Search name, mobile, or APP-..." />
+          <select id="status-filter">
+            <option value="">All Statuses</option>
+            <option value="submitted">Submitted</option>
+            <option value="under_review">Under Review</option>
+            <option value="shortlisted">Shortlisted</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="onboarded">Onboarded</option>
+          </select>
+          <button type="submit" class="btn">Filter</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Applicant</th>
+                <th>Designation</th>
+                <th>Status</th>
+                <th>Documents</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="apps-tbody">
+              <tr><td colspan="6">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="review-card" class="card hidden">
+        <h2>Review Application: <span id="rev-ref">-</span></h2>
+        <div id="rev-details" class="meta-list"></div>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeAppStatus('under_review')">Mark Under Review</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="changeAppStatus('shortlisted')">Shortlist</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="conductInterview('schedule')">Schedule Interview</button>
+          <button type="button" class="btn btn-sm" onclick="conductInterview('pass')">Pass Interview (7+/10)</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="conductInterview('fail')">Fail Interview</button>
+          <button type="button" class="btn btn-sm" onclick="changeAppStatus('approved')">Approve</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="changeAppStatus('rejected')">Reject</button>
+          <button type="button" id="onboard-btn" class="btn btn-gold btn-sm" onclick="onboardSelected()">Complete Onboarding</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertEl = document.getElementById("app-alert");
+    const tbody = document.getElementById("apps-tbody");
+    const reviewCard = document.getElementById("review-card");
+    const revDetails = document.getElementById("rev-details");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    let selectedAppId = null;
+
+    async function loadApplications() {
+      hideAlert(alertEl);
+      const params = new URLSearchParams({ page: "1", page_size: "50" });
+      const search = document.getElementById("search-input").value.trim();
+      const status = document.getElementById("status-filter").value;
+      if (search) params.set("search", search);
+      if (status) params.set("status", status);
+
+      try {
+        const data = await apiRequest(`/employee-applications/admin?${params.toString()}`);
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="6">No applications found.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.items
+          .map(
+            (a) => `
+            <tr>
+              <td><strong>${escapeHtmlText(a.application_reference)}</strong></td>
+              <td>${escapeHtmlText(a.full_name)}<br><small>${escapeHtmlText(a.mobile_number)}</small></td>
+              <td>${escapeHtmlText(a.preferred_designation)} (${escapeHtmlText(a.employment_type)})</td>
+              <td><span class="badge badge-role">${escapeHtmlText(a.status)}</span></td>
+              <td>${a.documents.length} file(s)</td>
+              <td>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openReview('${a.id}')">Review</button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function openReview(appId) {
+      selectedAppId = appId;
+      const a = await apiRequest(`/employee-applications/admin/${appId}`);
+      document.getElementById("rev-ref").textContent = a.application_reference;
+      revDetails.innerHTML = [
+        ["Applicant", a.full_name],
+        ["Mobile", a.mobile_number],
+        ["Email", a.email || "-"],
+        ["City / State", `${a.city}, ${a.state} (${a.pincode})`],
+        ["Designation", a.preferred_designation],
+        ["Experience", a.experience || "-"],
+        ["Languages", a.languages || "-"],
+        ["Status", a.status],
+        ["Interview", `${a.interview_status || "pending"}${a.interview_score ? ` (${a.interview_score}/10)` : ""}`],
+        ["Interview Notes", a.interview_notes || "-"],
+        ["Remarks", a.admin_remarks || "-"],
+      ]
+        .map(([k, v]) => `<div><span>${k}</span><strong>${escapeHtmlText(v)}</strong></div>`)
+        .join("");
+
+      if (a.documents.length) {
+        const docLinks = a.documents
+          .map((d) =>
+            d.file_object_id
+              ? `<button type="button" class="btn btn-secondary btn-sm" onclick="previewStoredFile('${d.file_object_id}')">Preview ${escapeHtmlText(d.document_type)} (${escapeHtmlText(d.original_filename)})</button>`
+              : `<span>${escapeHtmlText(d.document_type)}: ${escapeHtmlText(d.original_filename)}</span>`
+          )
+          .join(" ");
+        revDetails.innerHTML += `<div style="grid-column: 1 / -1;"><span>Submitted Documents</span><div class="actions">${docLinks}</div></div>`;
+      }
+      document.getElementById("onboard-btn").disabled = a.status !== "approved" && a.status !== "onboarding_pending";
+      reviewCard.classList.remove("hidden");
+    }
+
+    async function previewStoredFile(fileObjectId) {
+      hideAlert(alertEl);
+      try {
+        const res = await fetch(`${API_BASE_URL}/storage/files/${fileObjectId}/download`, {
+          headers: { Authorization: `Bearer ${AuthStorage.getAccessToken()}` },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: Unable to load document`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank", "noopener");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function conductInterview(action) {
+      if (!selectedAppId) return;
+      hideAlert(alertEl);
+      const payload = { action };
+
+      if (action === "schedule") {
+        const dt = prompt("Enter interview date/time (ISO, e.g. 2026-12-01T10:00:00Z):", new Date(Date.now() + 86400000).toISOString());
+        if (!dt) return;
+        const notes = prompt("Enter interview panel notes:", "Strict panel interview scheduled");
+        if (!notes || notes.trim().length < 3) return;
+        payload.interview_scheduled_at = dt.trim();
+        payload.interview_notes = notes.trim();
+      } else if (action === "pass") {
+        const scoreStr = prompt("Enter strict interview score (7 to 10 required to pass):", "8");
+        if (!scoreStr) return;
+        const notes = prompt("Enter interview evaluation notes:");
+        if (!notes || notes.trim().length < 3) return;
+        payload.interview_score = Number(scoreStr);
+        payload.interview_notes = notes.trim();
+      } else if (action === "fail") {
+        const scoreStr = prompt("Enter interview score (1 to 10, optional):", "4");
+        const notes = prompt("Enter rejection / failure notes:");
+        if (!notes || notes.trim().length < 3) return;
+        if (scoreStr) payload.interview_score = Number(scoreStr);
+        payload.interview_notes = notes.trim();
+      }
+
+      try {
+        await apiRequest(`/employee-applications/admin/${selectedAppId}/interview`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        showAlert(alertEl, `200 OK: Interview '${action}' recorded.`, "success");
+        await openReview(selectedAppId);
+        await loadApplications();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function changeAppStatus(newStatus) {
+      if (!selectedAppId) return;
+      hideAlert(alertEl);
+      let remarks = null;
+      if (newStatus === "rejected") {
+        remarks = prompt("Enter rejection reason:");
+        if (!remarks || !remarks.trim()) return;
+      }
+      try {
+        await apiRequest(`/employee-applications/admin/${selectedAppId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: newStatus, admin_remarks: remarks }),
+        });
+        showAlert(alertEl, `200 OK: Application moved to '${newStatus}'.`, "success");
+        await openReview(selectedAppId);
+        await loadApplications();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function onboardSelected() {
+      if (!selectedAppId) return;
+      hideAlert(alertEl);
+      try {
+        const res = await apiRequest(`/employee-applications/admin/${selectedAppId}/onboard`, {
+          method: "POST",
+          body: JSON.stringify({}),
+        });
+        showAlert(alertEl, `200 OK: Applicant onboarded! Employee ID: ${res.onboarded_employee_id}`, "success");
+        await openReview(selectedAppId);
+        await loadApplications();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadApplications();
+    });
+
+    (async () => {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (admin) await loadApplications();
+    })();
+  </script>
+</body>
+</html>

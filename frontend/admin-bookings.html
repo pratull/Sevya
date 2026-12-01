@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sevya – Admin Bookings</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand-link" href="index.html">
+        <img src="assets/sevya-logo.jpg" alt="Sevya" class="brand-logo" />
+      </a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="services.html">Services</a>
+        <a href="profile.html" data-roles="customer,employee,admin" class="hidden">My Profile</a>
+        <a href="admin.html" data-roles="admin" class="hidden">Admin Users</a>
+        <a href="admin-employees.html" data-roles="admin" class="hidden">Admin Employees</a>
+        <a href="admin-services.html" data-roles="admin" class="hidden">Admin Services</a>
+        <a href="admin-bookings.html" data-roles="admin" class="active hidden">Admin Bookings</a>
+      </nav>
+      <div id="nav-auth-area" class="nav-auth"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="rbac-gate" class="card rbac-gate hidden"></section>
+
+    <div id="page-content" class="hidden" style="display: grid; gap: 1.5rem;">
+      <section class="card">
+        <h1>Bookings Management (Admin)</h1>
+        <p class="subtitle">Review bookings, confirm requests, and manually assign verified available employees.</p>
+
+        <div id="admin-book-alert" class="alert" role="alert"></div>
+
+        <form id="filter-form" class="toolbar">
+          <input id="ref-filter" type="text" placeholder="Booking Ref (SEV-...)" />
+          <input id="mobile-filter" type="text" placeholder="Customer Mobile" />
+          <select id="status-filter">
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="assigned">Assigned</option>
+            <option value="accepted">Accepted</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <button type="submit" class="btn">Filter</button>
+        </form>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Customer</th>
+                <th>Service</th>
+                <th>Schedule</th>
+                <th>Status</th>
+                <th>Payment</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bookings-tbody">
+              <tr><td colspan="7">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="assign-card" class="card hidden">
+        <h2>Assign / Reassign Employee: <span id="assign-ref">-</span></h2>
+        <p class="subtitle">Only active, verification-approved, and available employees are listed.</p>
+
+        <div id="assign-alert" class="alert" role="alert"></div>
+
+        <form id="assign-form" class="toolbar">
+          <input type="hidden" id="assign_booking_id" />
+          <input type="hidden" id="assign_mode" value="assign" />
+          <select id="employee_select" required></select>
+          <input id="assignment_notes" type="text" placeholder="Assignment notes (optional)" />
+          <button type="submit" class="btn">Submit Assignment</button>
+        </form>
+
+        <h3 style="font-size: 1rem; margin: 1rem 0 0.5rem;">Assignment History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Response</th>
+                <th>Notes</th>
+                <th>Assigned At</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="admin-map-card" class="card hidden">
+        <div class="location-picker-header">
+          <div>
+            <h2>Booking Map &amp; Live Partner Monitor: <span id="admin-map-ref">-</span></h2>
+            <p class="subtitle" id="admin-map-address">Service destination and latest authorized partner location.</p>
+          </div>
+          <button type="button" id="admin-close-map-btn" class="btn btn-secondary btn-sm">Close Map</button>
+        </div>
+        <div id="admin-live-map-container"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/maps/map-service.js"></script>
+  <script src="js/maps/live-tracking-map.js"></script>
+  <script>
+    const alertEl = document.getElementById("admin-book-alert");
+    const assignAlert = document.getElementById("assign-alert");
+    const tbody = document.getElementById("bookings-tbody");
+    const assignCard = document.getElementById("assign-card");
+    const employeeSelect = document.getElementById("employee_select");
+    const historyTbody = document.getElementById("history-tbody");
+    const contentEl = document.getElementById("page-content");
+    const gateEl = document.getElementById("rbac-gate");
+    const adminMapCard = document.getElementById("admin-map-card");
+    const adminBookingCache = new Map();
+    let adminLiveMap = null;
+    let adminTracker = null;
+
+    async function loadAdminBookings() {
+      hideAlert(alertEl);
+      const params = new URLSearchParams({ page: "1", page_size: "50" });
+      const ref = document.getElementById("ref-filter").value.trim();
+      const mob = document.getElementById("mobile-filter").value.trim();
+      const st = document.getElementById("status-filter").value;
+      if (ref) params.set("booking_reference", ref);
+      if (mob) params.set("customer_mobile", mob);
+      if (st) params.set("status", st);
+
+      try {
+        const [data, payData] = await Promise.all([
+          apiRequest(`/bookings/admin?${params.toString()}`),
+          apiRequest("/payments/admin?page=1&page_size=100"),
+        ]);
+        const payMap = new Map();
+        for (const p of payData.items || []) {
+          if (!payMap.has(p.booking_id)) payMap.set(p.booking_id, p);
+        }
+
+        if (!data.items.length) {
+          tbody.innerHTML = '<tr><td colspan="7">No bookings found.</td></tr>';
+          return;
+        }
+        adminBookingCache.clear();
+        tbody.innerHTML = data.items
+          .map((b) => {
+            adminBookingCache.set(b.id, b);
+            const p = payMap.get(b.id);
+            const payStatus = p ? p.status : "unpaid";
+            return `
+            <tr>
+              <td><strong>${escapeHtmlText(b.booking_reference)}</strong></td>
+              <td>${escapeHtmlText(b.customer?.full_name || "-")}<br><small>${escapeHtmlText(b.customer?.mobile_number || "")}</small></td>
+              <td>${escapeHtmlText(b.service_name_snapshot)}<br><small>&#8377;${escapeHtmlText(b.service_price_snapshot)}</small>${formatServiceDetailsHtml(b.service_details)}</td>
+              <td>${escapeHtmlText(b.scheduled_date)} ${escapeHtmlText(b.scheduled_start_time)}</td>
+              <td><span class="badge badge-role">${escapeHtmlText(b.status)}</span></td>
+              <td><span class="badge ${payStatus === "paid" ? "badge-active" : "badge-role"}">${escapeHtmlText(payStatus)}</span></td>
+              <td>
+                <div class="actions" style="margin-top:0;">
+                  ${b.status === "pending" ? `<button type="button" class="btn btn-sm" onclick="updateStatus('${b.id}', 'confirmed')">Confirm</button>` : ""}
+                  ${b.status === "confirmed" ? `<button type="button" class="btn btn-sm" onclick="openAssign('${b.id}', '${escapeHtmlText(b.booking_reference)}', 'assign')">Assign</button>` : ""}
+                  ${["assigned", "accepted"].includes(b.status) ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openAssign('${b.id}', '${escapeHtmlText(b.booking_reference)}', 'reassign')">Reassign</button>` : ""}
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="openAdminMap('${b.id}')">Map</button>
+                  ${["pending", "confirmed", "assigned", "accepted"].includes(b.status) ? `<button type="button" class="btn btn-danger btn-sm" onclick="cancelAsAdmin('${b.id}')">Cancel</button>` : ""}
+                  ${b.status === "cancelled" && p && p.status === "paid" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="refundPayment('${p.id}')">Refund</button>` : ""}
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function refundPayment(paymentId) {
+      const reason = prompt("Enter refund reason:");
+      if (!reason || reason.trim().length < 3) return;
+      hideAlert(alertEl);
+      try {
+        await apiRequest(`/payments/${paymentId}/refund`, {
+          method: "POST",
+          body: JSON.stringify({ reason: reason.trim() }),
+        });
+        showAlert(alertEl, "200 OK: Payment refunded.", "success");
+        await loadAdminBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function updateStatus(bookingId, statusValue) {
+      hideAlert(alertEl);
+      try {
+        await apiRequest(`/bookings/admin/${bookingId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: statusValue }),
+        });
+        showAlert(alertEl, `200 OK: Booking updated to ${statusValue}.`, "success");
+        await loadAdminBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function cancelAsAdmin(bookingId) {
+      const reason = prompt("Enter cancellation reason:");
+      if (!reason || !reason.trim()) return;
+      try {
+        await apiRequest(`/bookings/admin/${bookingId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "cancelled", cancellation_reason: reason.trim() }),
+        });
+        showAlert(alertEl, "200 OK: Booking cancelled.", "success");
+        await loadAdminBookings();
+      } catch (err) {
+        showAlert(alertEl, err.message, "error");
+      }
+    }
+
+    async function openAssign(bookingId, ref, mode) {
+      hideAlert(assignAlert);
+      document.getElementById("assign_booking_id").value = bookingId;
+      document.getElementById("assign_mode").value = mode;
+      document.getElementById("assign-ref").textContent = ref;
+      assignCard.classList.remove("hidden");
+
+      const [emps, history] = await Promise.all([
+        apiRequest(`/bookings/admin/${bookingId}/eligible-employees`),
+        apiRequest(`/bookings/admin/${bookingId}/assignments`),
+      ]);
+
+      if (!emps.length) {
+        employeeSelect.innerHTML = '<option value="">No eligible employees available</option>';
+      } else {
+        employeeSelect.innerHTML = emps
+          .map((e) => `<option value="${e.id}">${escapeHtmlText(e.employee_code)} – ${escapeHtmlText(e.user.full_name || e.user.mobile_number)}</option>`)
+          .join("");
+      }
+
+      historyTbody.innerHTML = history.length
+        ? history
+            .map(
+              (h) => `
+              <tr>
+                <td>${escapeHtmlText(h.employee?.employee_code || h.employee_id)}</td>
+                <td><span class="badge badge-role">${escapeHtmlText(h.employee_response_status)}</span></td>
+                <td>${escapeHtmlText(h.assignment_notes || "-")}</td>
+                <td>${new Date(h.assigned_at).toLocaleString()}</td>
+              </tr>`
+            )
+            .join("")
+        : '<tr><td colspan="4">No assignment history yet.</td></tr>';
+    }
+
+    document.getElementById("assign-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert(assignAlert);
+      const bookingId = document.getElementById("assign_booking_id").value;
+      const mode = document.getElementById("assign_mode").value;
+      const employeeId = employeeSelect.value;
+      if (!employeeId) return;
+
+      try {
+        await apiRequest(`/bookings/admin/${bookingId}/${mode}`, {
+          method: "POST",
+          body: JSON.stringify({
+            employee_id: employeeId,
+            assignment_notes: document.getElementById("assignment_notes").value.trim() || null,
+          }),
+        });
+        showAlert(assignAlert, `200 OK: Employee ${mode}ed successfully.`, "success");
+        await loadAdminBookings();
+        await openAssign(bookingId, document.getElementById("assign-ref").textContent, "reassign");
+      } catch (err) {
+        showAlert(assignAlert, err.message, "error");
+      }
+    });
+
+    function closeAdminMap() {
+      if (adminTracker) {
+        adminTracker.stop();
+        adminTracker = null;
+      }
+      if (adminLiveMap) {
+        adminLiveMap.destroy();
+        adminLiveMap = null;
+      }
+      adminMapCard.classList.add("hidden");
+    }
+
+    async function openAdminMap(bookingId) {
+      const b = adminBookingCache.get(bookingId);
+      if (!b) return;
+      closeAdminMap();
+
+      document.getElementById("admin-map-ref").textContent = b.booking_reference;
+      document.getElementById("admin-map-address").textContent = `${b.address_line}, ${b.city}, ${b.state} ${b.pincode}`;
+      adminMapCard.classList.remove("hidden");
+      adminMapCard.scrollIntoView({ behavior: "smooth" });
+
+      adminLiveMap = new SevyaLiveTrackingMap(document.getElementById("admin-live-map-container"));
+      await adminLiveMap.init();
+      adminLiveMap.setDestination(b.latitude, b.longitude, `${b.address_line}, ${b.city}`);
+
+      if (["accepted", "in_progress"].includes(b.status)) {
+        adminTracker = new CustomerLiveTracker(bookingId, {
+          onUpdate: (data) => {
+            if (data.latitude !== null && data.latitude !== undefined && data.longitude !== null && data.longitude !== undefined) {
+              adminLiveMap.updateEmployeeLocation(data.latitude, data.longitude, data);
+            } else {
+              adminLiveMap.setStatus("Awaiting Partner GPS", "pending");
+            }
+          },
+          onStale: (ageSec) => {
+            adminLiveMap.setStatus("Stale Location", "warn");
+            adminLiveMap.setWarning(`Last update was ${Math.round(ageSec / 60)} min ago.`);
+          },
+          onStopped: () => {
+            adminLiveMap.setStatus("Sharing Stopped", "pending");
+          },
+          onError: (msg) => {
+            adminLiveMap.setWarning(msg);
+          },
+        });
+        await adminTracker.start();
+      } else {
+        adminLiveMap.setStatus(`Status: ${b.status}`, "pending");
+      }
+    }
+
+    document.getElementById("admin-close-map-btn").addEventListener("click", closeAdminMap);
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadAdminBookings();
+    });
+
+    (async () => {
+      const admin = await enforcePageAccess(["admin"], contentEl, gateEl);
+      if (admin) await loadAdminBookings();
+    })();
+  </script>
+</body>
+</html>
